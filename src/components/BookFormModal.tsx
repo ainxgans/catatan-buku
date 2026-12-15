@@ -1,0 +1,434 @@
+import { useEffect, useState, type FormEvent } from 'react';
+import { Search, Loader2, WifiOff } from 'lucide-react';
+import {
+  createBook,
+  updateBook,
+  type Book,
+  type BookStatus,
+} from '../db/db';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { useToast } from '../context/ToastContext';
+import { BOOK_STATUS_LABELS } from '../utils/format';
+import { Modal } from './Modal';
+
+interface OpenLibraryDoc {
+  key: string;
+  title?: string;
+  author_name?: string[];
+  number_of_pages_median?: number;
+  cover_i?: number;
+}
+
+interface BookFormModalProps {
+  open: boolean;
+  onClose: () => void;
+  book?: Book | null;
+  defaultStatus?: BookStatus;
+}
+
+export function BookFormModal({
+  open,
+  onClose,
+  book,
+  defaultStatus = 'reading',
+}: BookFormModalProps) {
+  const isEdit = Boolean(book?.id);
+  const isOnline = useOnlineStatus();
+  const { showToast } = useToast();
+
+  const [title, setTitle] = useState('');
+  const [author, setAuthor] = useState('');
+  const [totalPages, setTotalPages] = useState('200');
+  const [currentPage, setCurrentPage] = useState('0');
+  const [currentLine, setCurrentLine] = useState('');
+  const [lastSnippet, setLastSnippet] = useState('');
+  const [status, setStatus] = useState<BookStatus>(defaultStatus);
+  const [coverUrl, setCoverUrl] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  const [olQuery, setOlQuery] = useState('');
+  const [olResults, setOlResults] = useState<OpenLibraryDoc[]>([]);
+  const [olLoading, setOlLoading] = useState(false);
+  const [olError, setOlError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    setFormError(null);
+    setOlQuery('');
+    setOlResults([]);
+    setOlError(null);
+
+    if (book) {
+      setTitle(book.title);
+      setAuthor(book.author);
+      setTotalPages(String(book.totalPages));
+      setCurrentPage(String(book.currentPage));
+      setCurrentLine(book.currentLine !== undefined ? String(book.currentLine) : '');
+      setLastSnippet(book.lastSnippet ?? '');
+      setStatus(book.status);
+      setCoverUrl(book.coverUrl ?? '');
+    } else {
+      setTitle('');
+      setAuthor('');
+      setTotalPages('200');
+      setCurrentPage('0');
+      setCurrentLine('');
+      setLastSnippet('');
+      setStatus(defaultStatus);
+      setCoverUrl('');
+    }
+  }, [open, book, defaultStatus]);
+
+  async function handleOpenLibrarySearch() {
+    const q = olQuery.trim();
+    if (!q || !isOnline) return;
+
+    setOlLoading(true);
+    setOlError(null);
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 8000);
+
+    try {
+      const res = await fetch(
+        `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=5`,
+        { signal: controller.signal },
+      );
+      if (!res.ok) {
+        throw new Error('Gagal menghubungi Open Library');
+      }
+      const data = (await res.json()) as { docs?: OpenLibraryDoc[] };
+      const docs = data.docs ?? [];
+      setOlResults(docs);
+      if (docs.length === 0) {
+        setOlError('Tidak ada hasil ditemukan.');
+      }
+    } catch (err) {
+      setOlError(
+        err instanceof Error && err.name === 'AbortError'
+          ? 'Pencarian timeout. Coba lagi atau isi manual.'
+          : 'Gagal mencari di Open Library. Isi manual saja.',
+      );
+    } finally {
+      window.clearTimeout(timeoutId);
+      setOlLoading(false);
+    }
+  }
+
+  function applyOpenLibraryResult(doc: OpenLibraryDoc) {
+    if (doc.title) setTitle(doc.title);
+    if (doc.author_name?.length) setAuthor(doc.author_name[0]);
+    if (doc.number_of_pages_median && doc.number_of_pages_median > 0) {
+      setTotalPages(String(doc.number_of_pages_median));
+    }
+    if (doc.cover_i) {
+      setCoverUrl(`https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg`);
+    }
+    setOlResults([]);
+    showToast('Detail buku diisi dari Open Library', 'info');
+  }
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    const trimmedTitle = title.trim();
+    const trimmedAuthor = author.trim();
+    const parsedTotal = Number.parseInt(totalPages, 10);
+    const parsedCurrent = Number.parseInt(currentPage || '0', 10);
+    const parsedLine = currentLine.trim()
+      ? Number.parseInt(currentLine, 10)
+      : undefined;
+
+    if (!trimmedTitle) {
+      setFormError('Judul buku wajib diisi.');
+      return;
+    }
+    if (!trimmedAuthor) {
+      setFormError('Nama penulis wajib diisi.');
+      return;
+    }
+    if (!Number.isFinite(parsedTotal) || parsedTotal < 1) {
+      setFormError('Total halaman minimal 1.');
+      return;
+    }
+    if (!Number.isFinite(parsedCurrent) || parsedCurrent < 0) {
+      setFormError('Halaman saat ini tidak valid.');
+      return;
+    }
+
+    setSaving(true);
+    setFormError(null);
+
+    try {
+      const payload = {
+        title: trimmedTitle,
+        author: trimmedAuthor,
+        totalPages: parsedTotal,
+        currentPage: Math.min(parsedCurrent, parsedTotal),
+        currentLine:
+          parsedLine !== undefined && Number.isFinite(parsedLine) && parsedLine > 0
+            ? parsedLine
+            : undefined,
+        lastSnippet: lastSnippet.trim() || undefined,
+        status,
+        coverUrl: coverUrl.trim() || undefined,
+      };
+
+      if (isEdit && book?.id) {
+        await updateBook(book.id, payload);
+        showToast('Perubahan buku disimpan');
+      } else {
+        await createBook(payload);
+        showToast('Buku ditambahkan ke perpustakaan');
+      }
+      onClose();
+    } catch {
+      setFormError('Gagal menyimpan buku. Coba lagi.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={isEdit ? 'Edit Buku' : 'Tambah Buku'}
+    >
+      <div className="space-y-4">
+        {!isEdit && (
+          <div className="rounded-xl border border-line bg-elevated p-3">
+            {isOnline ? (
+              <div className="space-y-2.5">
+                <label
+                  htmlFor="ol-search"
+                  className="block text-xs font-semibold uppercase tracking-wide text-ink-secondary"
+                >
+                  Cari via Open Library (Opsional)
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="ol-search"
+                    type="search"
+                    value={olQuery}
+                    onChange={(e) => setOlQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        void handleOpenLibrarySearch();
+                      }
+                    }}
+                    placeholder="Judul atau penulis..."
+                    className="min-h-11 flex-1 rounded-xl border border-line bg-card px-3 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => void handleOpenLibrarySearch()}
+                    disabled={olLoading || !olQuery.trim()}
+                    aria-label="Cari di Open Library"
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-accent px-3.5 text-sm font-medium text-accent-ink transition hover:bg-accent-hover disabled:opacity-50"
+                  >
+                    {olLoading ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Search className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+
+                {olError && <p className="text-xs text-ink-secondary">{olError}</p>}
+
+                {olResults.length > 0 && (
+                  <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-card">
+                    {olResults.map((doc) => (
+                      <li key={doc.key}>
+                        <button
+                          type="button"
+                          onClick={() => applyOpenLibraryResult(doc)}
+                          className="flex w-full items-center gap-3 p-2.5 text-left transition hover:bg-elevated"
+                        >
+                          {doc.cover_i ? (
+                            <img
+                              src={`https://covers.openlibrary.org/b/id/${doc.cover_i}-S.jpg`}
+                              alt=""
+                              className="h-11 w-8 shrink-0 rounded border border-line object-cover"
+                            />
+                          ) : (
+                            <div className="h-11 w-8 shrink-0 rounded bg-muted" />
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-sm font-medium text-ink">
+                              {doc.title ?? 'Tanpa Judul'}
+                            </p>
+                            <p className="truncate text-xs text-ink-secondary">
+                              {doc.author_name?.[0] ?? 'Penulis tidak diketahui'}
+                              {doc.number_of_pages_median
+                                ? ` • ${doc.number_of_pages_median} hal`
+                                : ''}
+                            </p>
+                          </div>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 text-xs text-ink-secondary">
+                <WifiOff className="h-4 w-4 shrink-0 text-warning" />
+                <span>Pencarian Open Library nonaktif saat offline. Isi detail secara manual.</span>
+              </div>
+            )}
+          </div>
+        )}
+
+        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3.5">
+          {formError && (
+            <div className="rounded-xl border border-danger/25 bg-danger-soft px-3 py-2 text-xs font-medium text-danger">
+              {formError}
+            </div>
+          )}
+
+          <div>
+            <label htmlFor="book-title" className="mb-1 block text-xs font-medium text-ink-secondary">
+              Judul Buku *
+            </label>
+            <input
+              id="book-title"
+              type="text"
+              required
+              autoFocus={!isEdit}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder="Contoh: Atomic Habits"
+              className="min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="book-author" className="mb-1 block text-xs font-medium text-ink-secondary">
+              Penulis *
+            </label>
+            <input
+              id="book-author"
+              type="text"
+              required
+              value={author}
+              onChange={(e) => setAuthor(e.target.value)}
+              placeholder="Contoh: James Clear"
+              className="min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="book-total" className="mb-1 block text-xs font-medium text-ink-secondary">
+                Total Halaman *
+              </label>
+              <input
+                id="book-total"
+                type="number"
+                min={1}
+                required
+                value={totalPages}
+                onChange={(e) => setTotalPages(e.target.value)}
+                className="min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink tabular-nums focus:border-accent focus:outline-none"
+              />
+            </div>
+            <div>
+              <label htmlFor="book-current" className="mb-1 block text-xs font-medium text-ink-secondary">
+                Halaman Saat Ini
+              </label>
+              <input
+                id="book-current"
+                type="number"
+                min={0}
+                value={currentPage}
+                onChange={(e) => setCurrentPage(e.target.value)}
+                className="min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink tabular-nums focus:border-accent focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label htmlFor="book-status" className="mb-1 block text-xs font-medium text-ink-secondary">
+                Status
+              </label>
+              <select
+                id="book-status"
+                value={status}
+                onChange={(e) => setStatus(e.target.value as BookStatus)}
+                className="min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink focus:border-accent focus:outline-none"
+              >
+                {(Object.keys(BOOK_STATUS_LABELS) as BookStatus[]).map((key) => (
+                  <option key={key} value={key}>
+                    {BOOK_STATUS_LABELS[key]}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="book-line" className="mb-1 block text-xs font-medium text-ink-secondary">
+                Baris Terakhir (Opsional)
+              </label>
+              <input
+                id="book-line"
+                type="number"
+                min={1}
+                value={currentLine}
+                onChange={(e) => setCurrentLine(e.target.value)}
+                placeholder="Mis. 12"
+                className="min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink tabular-nums placeholder:text-ink-muted focus:border-accent focus:outline-none"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="book-snippet" className="mb-1 block text-xs font-medium text-ink-secondary">
+              Kata/Kalimat Terakhir (Opsional)
+            </label>
+            <input
+              id="book-snippet"
+              type="text"
+              value={lastSnippet}
+              onChange={(e) => setLastSnippet(e.target.value)}
+              placeholder="Potongan kalimat terakhir dibaca..."
+              className="min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label htmlFor="book-cover" className="mb-1 block text-xs font-medium text-ink-secondary">
+              URL Sampul (Opsional)
+            </label>
+            <input
+              id="book-cover"
+              type="url"
+              value={coverUrl}
+              onChange={(e) => setCoverUrl(e.target.value)}
+              placeholder="https://..."
+              className="min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+            />
+          </div>
+
+          <div className="flex items-center justify-end gap-2.5 pt-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-11 rounded-xl border border-line bg-elevated px-4 py-2.5 text-sm font-medium text-ink transition hover:bg-muted"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="min-h-11 rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-accent-ink transition hover:bg-accent-hover disabled:opacity-50"
+            >
+              {saving ? 'Menyimpan...' : isEdit ? 'Simpan' : 'Tambah Buku'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </Modal>
+  );
+}
