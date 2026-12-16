@@ -7,7 +7,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-catatan}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-catatan_dev}
     ports:
-      - "${PG_HOST_PORT:-5433}:5432"
+      - "127.0.0.1:${PG_HOST_PORT:-5433}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -25,7 +25,7 @@ services:
       postgres:
         condition: service_healthy
     ports:
-      - "${API_HOST_PORT:-8080}:8080"
+      - "127.0.0.1:${API_HOST_PORT:-8080}:8080"
     volumes:
       - ./backend/bin/catatan-buku-api:/usr/local/bin/catatan-buku-api:ro
     env_file:
