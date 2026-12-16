@@ -104,17 +104,17 @@ export function EndSessionModal({
   return (
     <Modal open={open} onClose={onClose} title="Selesai & Simpan Sesi">
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        <div className="rounded-xl border border-line bg-elevated p-3 text-xs">
-          <p className="font-semibold text-ink">{book.title}</p>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-ink-secondary">
-            <span>Durasi: {formatDurationHuman(elapsedSeconds)}</span>
-            <span>•</span>
+        <div className="border-b border-line pb-3 text-[13px]">
+          <p className="text-[15px] font-medium text-ink">{book.title}</p>
+          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-ink-secondary tabular-nums">
+            <span>Durasi {formatDurationHuman(elapsedSeconds)}</span>
+            <span>·</span>
             <span>Mulai dari Hal. {formatPageDisplay(book.currentPage, book.currentPageLabel)}</span>
           </div>
         </div>
 
         {error && (
-          <div className="rounded-xl border border-danger/25 bg-danger-soft px-3 py-2 text-xs font-medium text-danger">
+          <div className="rounded-lg border border-danger/25 bg-danger-soft px-3 py-2 text-[13px] font-medium text-danger">
             {error}
           </div>
         )}
@@ -123,9 +123,9 @@ export function EndSessionModal({
           <div>
             <label
               htmlFor="session-end-page"
-              className="mb-1 block text-xs font-medium text-ink-secondary"
+              className="mb-1 block text-[13px] font-medium text-ink-secondary"
             >
-              Halaman Terakhir *
+              Halaman terakhir *
             </label>
             <input
               id="session-end-page"
@@ -138,9 +138,9 @@ export function EndSessionModal({
               }}
               onChange={(e) => handleEndPageChange(e.target.value)}
               placeholder="0 atau iv"
-              className="min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm font-semibold text-ink tabular-nums placeholder:text-ink-muted focus:border-accent focus:outline-none"
+              className="min-h-11 w-full rounded-lg border border-line bg-bg px-3 text-[15px] font-medium text-ink tabular-nums placeholder:text-ink-muted focus:border-accent focus:outline-none"
             />
-            <p className="mt-1 text-[11px] text-ink-muted">
+            <p className="mt-1 text-[13px] text-ink-muted tabular-nums">
               dari {book.totalPages} halaman
             </p>
           </div>
@@ -148,9 +148,9 @@ export function EndSessionModal({
           <div>
             <label
               htmlFor="session-end-line"
-              className="mb-1 block text-xs font-medium text-ink-secondary"
+              className="mb-1 block text-[13px] font-medium text-ink-secondary"
             >
-              Baris ke- (Opsional)
+              Baris ke- (opsional)
             </label>
             <input
               id="session-end-line"
@@ -159,7 +159,7 @@ export function EndSessionModal({
               value={endLine}
               onChange={(e) => setEndLine(sanitizePositiveIntInput(e.target.value))}
               placeholder="Mis. 12"
-              className="min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink tabular-nums placeholder:text-ink-muted focus:border-accent focus:outline-none"
+              className="min-h-11 w-full rounded-lg border border-line bg-bg px-3 text-[15px] text-ink tabular-nums placeholder:text-ink-muted focus:border-accent focus:outline-none"
             />
           </div>
         </div>
@@ -167,9 +167,9 @@ export function EndSessionModal({
         <div>
           <label
             htmlFor="session-end-snippet"
-            className="mb-1 block text-xs font-medium text-ink-secondary"
+            className="mb-1 block text-[13px] font-medium text-ink-secondary"
           >
-            Kata/Kalimat Terakhir (Opsional)
+            Kata/kalimat terakhir (opsional)
           </label>
           <textarea
             id="session-end-snippet"
@@ -177,18 +177,18 @@ export function EndSessionModal({
             value={endSnippet}
             onChange={(e) => setEndSnippet(e.target.value)}
             placeholder="Catat beberapa kata terakhir agar mudah lanjut nanti..."
-            className="w-full rounded-xl border border-line bg-bg px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+            className="w-full rounded-lg border border-line bg-bg px-3 py-2.5 text-[15px] text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
           />
         </div>
 
-        <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-line bg-elevated px-3.5 py-2.5">
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 py-1">
           <input
             type="checkbox"
             checked={markFinished}
             onChange={(e) => setMarkFinished(e.target.checked)}
             className="h-4 w-4 rounded"
           />
-          <span className="flex items-center gap-1.5 text-sm font-medium text-ink">
+          <span className="flex items-center gap-1.5 text-[15px] font-medium text-ink">
             <CheckCircle2 className="h-4 w-4 text-success" />
             Tandai buku sebagai Selesai
           </span>
@@ -198,16 +198,16 @@ export function EndSessionModal({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-11 rounded-xl border border-line bg-elevated px-4 py-2.5 text-sm font-medium text-ink transition hover:bg-muted"
+            className="min-h-11 rounded-lg border border-line bg-card px-4 py-2.5 text-[15px] font-medium text-ink transition-colors duration-200 ease-out hover:bg-elevated"
           >
-            Lanjut Baca
+            Lanjut baca
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="min-h-11 rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-accent-ink transition hover:bg-accent-hover disabled:opacity-50"
+            className="min-h-11 rounded-lg bg-accent px-5 py-2.5 text-[15px] font-medium text-accent-ink transition-colors duration-200 ease-out hover:bg-accent-hover disabled:opacity-50"
           >
-            {saving ? 'Menyimpan...' : 'Simpan Sesi'}
+            {saving ? 'Menyimpan...' : 'Simpan sesi'}
           </button>
         </div>
       </form>

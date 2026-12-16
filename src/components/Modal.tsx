@@ -86,23 +86,26 @@ export function Modal({
       ref={dialogRef}
       aria-labelledby={titleId}
       {...({ closedby: 'any' } as Record<string, string>)}
-      className={`m-auto mb-0 w-full ${maxWidthClass} rounded-t-2xl border border-line bg-card p-0 text-ink shadow-2xl sm:mb-auto sm:rounded-2xl`}
+      className={`m-auto mb-0 w-full ${maxWidthClass} rounded-t-xl border border-line bg-card p-0 text-ink shadow-2xl sm:mb-auto sm:rounded-xl`}
     >
       <div className="flex max-h-[88dvh] flex-col">
-        <div className="flex items-center justify-between gap-3 border-b border-line px-4 py-3.5">
-          <h1 id={titleId} className="text-base font-semibold tracking-tight text-ink">
+        <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
+          <h2
+            id={titleId}
+            className="font-serif text-[1.25rem] font-medium tracking-[-0.015em] text-ink"
+          >
             {title}
-          </h1>
+          </h2>
           <button
             type="button"
             onClick={() => dialogRef.current?.close()}
             aria-label="Tutup"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-xl text-ink-secondary transition hover:bg-elevated hover:text-ink"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-ink-secondary transition-colors duration-200 ease-out hover:bg-elevated hover:text-ink"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
-        <div className="overflow-y-auto px-4 py-4">{children}</div>
+        <div className="overflow-y-auto px-5 py-4">{children}</div>
       </div>
     </dialog>
   );

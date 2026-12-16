@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { BookPlus, Search, X, BookOpen, ChevronDown } from 'lucide-react';
+import { BookPlus, Search, X, ChevronDown } from 'lucide-react';
 import { db, type BookStatus } from '../db/db';
 import { BOOK_STATUS_LABELS } from '../utils/format';
 import { BookCard } from '../components/BookCard';
@@ -9,10 +9,10 @@ import { BookFormModal } from '../components/BookFormModal';
 type LibraryFilter = BookStatus | 'all';
 
 const PRIMARY_TABS: BookStatus[] = ['reading', 'finished'];
-const DROPDOWN_FILTERS: { value: LibraryFilter; label: string }[] = [
-  { value: 'all', label: 'Semua' },
+const SECONDARY_TABS: { value: LibraryFilter; label: string }[] = [
   { value: 'tbr', label: BOOK_STATUS_LABELS.tbr },
   { value: 'dnf', label: BOOK_STATUS_LABELS.dnf },
+  { value: 'all', label: 'Semua' },
 ];
 
 export function LibraryPage() {
@@ -75,19 +75,16 @@ export function LibraryPage() {
     });
   }, [books, activeTab, searchQuery]);
 
-  const activeDropdownOption = DROPDOWN_FILTERS.find((opt) => opt.value === activeTab);
+  const activeDropdownOption = SECONDARY_TABS.find((opt) => opt.value === activeTab);
 
   return (
-    <div className="space-y-4 px-4 pt-4">
+    <div className="space-y-6">
       <header className="flex items-center justify-between gap-2">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-ink">Catatan Buku</h1>
-          <p className="text-xs text-ink-secondary">
-            {books ? `${books.length} buku di perpustakaan` : 'Memuat perpustakaan...'}
-          </p>
-        </div>
+        <h1 className="font-serif text-[1.75rem] font-medium leading-[1.08] tracking-[-0.03em] text-ink sm:text-[2rem]">
+          Perpustakaan
+        </h1>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => {
@@ -95,7 +92,7 @@ export function LibraryPage() {
               if (searchOpen) setSearchQuery('');
             }}
             aria-label="Cari buku di perpustakaan"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-card text-ink-secondary transition hover:bg-elevated hover:text-ink"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-ink-secondary transition-colors duration-200 ease-out hover:bg-elevated hover:text-ink"
           >
             {searchOpen ? <X className="h-5 w-5" /> : <Search className="h-5 w-5" />}
           </button>
@@ -103,10 +100,10 @@ export function LibraryPage() {
           <button
             type="button"
             onClick={() => setAddModalOpen(true)}
-            className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-accent px-3.5 text-sm font-semibold text-accent-ink shadow-xs transition hover:bg-accent-hover"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-accent px-3.5 text-[15px] font-medium text-accent-ink transition-colors duration-200 ease-out hover:bg-accent-hover sm:px-4"
           >
-            <BookPlus className="h-4 w-4" />
-            <span>Tambah</span>
+            <BookPlus className="h-4 w-4 shrink-0" />
+            <span>Tambah buku</span>
           </button>
         </div>
       </header>
@@ -120,7 +117,7 @@ export function LibraryPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Filter judul atau penulis..."
-            className="min-h-11 w-full rounded-xl border border-line bg-card pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+            className="min-h-11 w-full rounded-lg border border-line bg-card pl-9 pr-3 text-[15px] text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
           />
         </div>
       )}
@@ -128,7 +125,7 @@ export function LibraryPage() {
       <div
         role="tablist"
         aria-label="Filter status buku"
-        className="flex items-center gap-1.5"
+        className="flex items-center gap-5 border-b border-line"
       >
         {PRIMARY_TABS.map((status) => {
           const isActive = activeTab === status;
@@ -142,44 +139,66 @@ export function LibraryPage() {
                 setActiveTab(status);
                 setDropdownOpen(false);
               }}
-              className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition ${
+              className={`-mb-px inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 text-[15px] font-medium transition-colors duration-200 ease-out ${
                 isActive
-                  ? 'bg-accent text-accent-ink shadow-xs'
-                  : 'border border-line bg-card text-ink-secondary hover:bg-elevated'
+                  ? 'border-accent text-ink'
+                  : 'border-transparent text-ink-secondary hover:text-ink'
               }`}
             >
               <span>{BOOK_STATUS_LABELS[status]}</span>
-              <span
-                className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
-                  isActive ? 'bg-white/20 text-accent-ink' : 'bg-elevated text-ink-muted'
-                }`}
-              >
+              <span className="text-[13px] text-ink-muted tabular-nums">
                 {counts[status]}
               </span>
             </button>
           );
         })}
 
-        <div ref={dropdownRef} className="relative ml-auto">
+        {SECONDARY_TABS.map((opt) => {
+          const isActive = activeTab === opt.value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => {
+                setActiveTab(opt.value);
+                setDropdownOpen(false);
+              }}
+              className={`-mb-px hidden min-h-11 shrink-0 items-center gap-1.5 border-b-2 text-[15px] font-medium transition-colors duration-200 ease-out md:inline-flex ${
+                isActive
+                  ? 'border-accent text-ink'
+                  : 'border-transparent text-ink-secondary hover:text-ink'
+              }`}
+            >
+              <span>{opt.label}</span>
+              <span className="text-[13px] text-ink-muted tabular-nums">
+                {counts[opt.value]}
+              </span>
+            </button>
+          );
+        })}
+
+        <div ref={dropdownRef} className="relative ml-auto md:hidden">
           <button
             type="button"
             aria-haspopup="menu"
             aria-expanded={dropdownOpen}
             onClick={() => setDropdownOpen((prev) => !prev)}
-            className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition ${
+            className={`-mb-px inline-flex min-h-11 items-center gap-1.5 border-b-2 text-[15px] font-medium transition-colors duration-200 ease-out ${
               activeDropdownOption
-                ? 'bg-accent text-accent-ink shadow-xs'
-                : 'border border-line bg-card text-ink-secondary hover:bg-elevated'
+                ? 'border-accent text-ink'
+                : 'border-transparent text-ink-secondary hover:text-ink'
             }`}
           >
             <span>{activeDropdownOption ? activeDropdownOption.label : 'Lainnya'}</span>
             {activeDropdownOption && (
-              <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] text-accent-ink tabular-nums">
+              <span className="text-[13px] text-ink-muted tabular-nums">
                 {counts[activeDropdownOption.value]}
               </span>
             )}
             <ChevronDown
-              className={`h-3.5 w-3.5 transition-transform ${
+              className={`h-4 w-4 text-ink-muted transition-transform duration-200 ease-out ${
                 dropdownOpen ? 'rotate-180' : ''
               }`}
             />
@@ -188,9 +207,9 @@ export function LibraryPage() {
           {dropdownOpen && (
             <div
               role="menu"
-              className="absolute right-0 top-full z-20 mt-1.5 w-48 rounded-xl border border-line bg-card p-1 shadow-lg"
+              className="absolute right-0 top-full z-20 mt-1.5 w-48 rounded-lg border border-line bg-card p-1 shadow-lg"
             >
-              {DROPDOWN_FILTERS.map((opt) => {
+              {SECONDARY_TABS.map((opt) => {
                 const isSelected = activeTab === opt.value;
                 return (
                   <button
@@ -202,14 +221,14 @@ export function LibraryPage() {
                       setActiveTab(opt.value);
                       setDropdownOpen(false);
                     }}
-                    className={`flex min-h-10 w-full items-center justify-between rounded-lg px-3 text-xs font-semibold transition ${
+                    className={`flex min-h-10 w-full items-center justify-between rounded-md px-3 text-[13px] font-medium transition-colors duration-150 ease-out ${
                       isSelected
                         ? 'bg-accent-soft text-accent'
                         : 'text-ink-secondary hover:bg-elevated hover:text-ink'
                     }`}
                   >
                     <span>{opt.label}</span>
-                    <span className="rounded-full bg-elevated px-1.5 py-0.5 text-[10px] text-ink-muted tabular-nums">
+                    <span className="text-[13px] text-ink-muted tabular-nums">
                       {counts[opt.value]}
                     </span>
                   </button>
@@ -221,23 +240,20 @@ export function LibraryPage() {
       </div>
 
       {filteredBooks === undefined ? (
-        <div className="space-y-3 py-4">
-          <div className="h-28 animate-pulse rounded-2xl bg-elevated" />
-          <div className="h-28 animate-pulse rounded-2xl bg-elevated" />
+        <div className="divide-y divide-line">
+          <div className="h-28 animate-pulse py-5" />
+          <div className="h-28 animate-pulse py-5" />
         </div>
       ) : filteredBooks.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-card/60 px-6 py-12 text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-soft text-accent">
-            <BookOpen className="h-6 w-6" />
-          </div>
-          <p className="text-sm font-semibold text-ink">
+        <div className="py-16 text-center">
+          <p className="text-[15px] font-medium text-ink">
             {searchQuery.trim()
               ? 'Tidak ada buku yang cocok'
               : activeTab === 'all'
                 ? 'Belum ada buku di perpustakaan'
                 : `Belum ada buku "${BOOK_STATUS_LABELS[activeTab]}"`}
           </p>
-          <p className="mt-1 text-xs text-ink-secondary">
+          <p className="mx-auto mt-1.5 max-w-sm text-[15px] text-ink-secondary">
             {searchQuery.trim()
               ? 'Coba kata kunci lain atau hapus filter pencarian.'
               : 'Tambahkan buku baru untuk mulai melacak progres bacaanmu.'}
@@ -246,15 +262,15 @@ export function LibraryPage() {
             <button
               type="button"
               onClick={() => setAddModalOpen(true)}
-              className="mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink transition hover:bg-accent-hover"
+              className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 text-[15px] font-medium text-accent-ink transition-colors duration-200 ease-out hover:bg-accent-hover"
             >
               <BookPlus className="h-4 w-4" />
-              <span>Tambah Buku</span>
+              <span>Tambah buku</span>
             </button>
           )}
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="divide-y divide-line">
           {filteredBooks.map((book) => (
             <BookCard key={book.id} book={book} />
           ))}

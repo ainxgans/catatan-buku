@@ -202,18 +202,18 @@ export function BookFormModal({
     >
       <div className="space-y-4">
         {!isEdit && (
-          <div className="rounded-xl border border-line bg-elevated p-3">
+          <div className="border-b border-line pb-4">
             {isOnline ? (
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor="book-online-search"
-                    className="block text-xs font-semibold uppercase tracking-wide text-ink-secondary"
+                    className="block text-[13px] font-medium text-ink-secondary"
                   >
-                    Cari Buku Online (Opsional)
+                    Cari buku online (opsional)
                   </label>
-                  <span className="rounded-full bg-card px-2 py-0.5 text-[10px] font-medium text-ink-muted">
-                    {hasGoogleKey ? 'Google Books + Open Library' : 'Open Library'}
+                  <span className="text-[13px] text-ink-muted">
+                    {hasGoogleKey ? 'Google Books & Open Library' : 'Open Library'}
                   </span>
                 </div>
                 <div className="flex gap-2">
@@ -229,14 +229,14 @@ export function BookFormModal({
                       }
                     }}
                     placeholder="Judul atau penulis..."
-                    className="min-h-11 flex-1 rounded-xl border border-line bg-card px-3 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+                    className="min-h-11 flex-1 rounded-lg border border-line bg-bg px-3 text-[15px] text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={() => void handleBookSearch()}
                     disabled={searchLoading || !searchQuery.trim()}
                     aria-label="Cari buku online"
-                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-accent px-3.5 text-sm font-medium text-accent-ink transition hover:bg-accent-hover disabled:opacity-50"
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-line bg-elevated px-3.5 text-[15px] font-medium text-ink transition-colors duration-200 ease-out hover:bg-muted disabled:opacity-50"
                   >
                     {searchLoading ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -247,44 +247,44 @@ export function BookFormModal({
                 </div>
 
                 {!hasGoogleKey && (
-                  <p className="text-[11px] text-ink-muted">
+                  <p className="text-[13px] text-ink-muted">
                     Ingin hasil buku Indonesia lebih lengkap? Tambahkan Google Books API
                     Key di Pengaturan.
                   </p>
                 )}
 
                 {searchMessage && (
-                  <p className="text-xs text-ink-secondary">{searchMessage}</p>
+                  <p className="text-[13px] text-ink-secondary">{searchMessage}</p>
                 )}
 
                 {searchResults.length > 0 && (
-                  <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-card">
+                  <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line bg-bg">
                     {searchResults.map((result) => (
                       <li key={result.id}>
                         <button
                           type="button"
                           onClick={() => applySearchResult(result)}
-                          className="flex w-full items-center gap-3 p-2.5 text-left transition hover:bg-elevated"
+                          className="flex w-full items-center gap-3 p-2.5 text-left transition-colors duration-150 ease-out hover:bg-elevated"
                         >
                           {result.coverUrl ? (
                             <img
                               src={result.coverUrl}
                               alt=""
-                              className="h-11 w-8 shrink-0 rounded border border-line object-cover"
+                              className="h-11 w-8 shrink-0 rounded-[3px] border border-line object-cover"
                             />
                           ) : (
-                            <div className="h-11 w-8 shrink-0 rounded bg-muted" />
+                            <div className="h-11 w-8 shrink-0 rounded-[3px] bg-muted" />
                           )}
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-sm font-medium text-ink">
+                            <p className="truncate text-[15px] font-medium text-ink">
                               {result.title}
                             </p>
-                            <p className="truncate text-xs text-ink-secondary">
+                            <p className="truncate text-[13px] text-ink-secondary">
                               {result.author}
-                              {result.totalPages ? ` • ${result.totalPages} hal` : ''}
+                              {result.totalPages ? ` · ${result.totalPages} hal` : ''}
                             </p>
                           </div>
-                          <span className="shrink-0 rounded-md bg-elevated px-1.5 py-0.5 text-[10px] font-medium text-ink-muted">
+                          <span className="shrink-0 text-[13px] text-ink-muted">
                             {result.source === 'google' ? 'Google' : 'Open Library'}
                           </span>
                         </button>
@@ -294,7 +294,7 @@ export function BookFormModal({
                 )}
               </div>
             ) : (
-              <div className="flex items-center gap-2 text-xs text-ink-secondary">
+              <div className="flex items-center gap-2 text-[13px] text-ink-secondary">
                 <WifiOff className="h-4 w-4 shrink-0 text-warning" />
                 <span>Pencarian online nonaktif saat offline. Isi detail secara manual.</span>
               </div>
@@ -304,14 +304,14 @@ export function BookFormModal({
 
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-3.5">
           {formError && (
-            <div className="rounded-xl border border-danger/25 bg-danger-soft px-3 py-2 text-xs font-medium text-danger">
+            <div className="rounded-lg border border-danger/25 bg-danger-soft px-3 py-2 text-[13px] font-medium text-danger">
               {formError}
             </div>
           )}
 
           <div>
-            <label htmlFor="book-title" className="mb-1 block text-xs font-medium text-ink-secondary">
-              Judul Buku *
+            <label htmlFor="book-title" className="mb-1 block text-[13px] font-medium text-ink-secondary">
+              Judul buku *
             </label>
             <input
               id="book-title"
@@ -321,12 +321,12 @@ export function BookFormModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Contoh: Atomic Habits"
-              className="min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+              className="min-h-11 w-full rounded-lg border border-line bg-bg px-3 text-[15px] text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
             />
           </div>
 
           <div>
-            <label htmlFor="book-author" className="mb-1 block text-xs font-medium text-ink-secondary">
+            <label htmlFor="book-author" className="mb-1 block text-[13px] font-medium text-ink-secondary">
               Penulis *
             </label>
             <input
@@ -336,14 +336,14 @@ export function BookFormModal({
               value={author}
               onChange={(e) => setAuthor(e.target.value)}
               placeholder="Contoh: James Clear"
-              className="min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+              className="min-h-11 w-full rounded-lg border border-line bg-bg px-3 text-[15px] text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="book-total" className="mb-1 block text-xs font-medium text-ink-secondary">
-                Total Halaman *
+              <label htmlFor="book-total" className="mb-1 block text-[13px] font-medium text-ink-secondary">
+                Total halaman *
               </label>
               <input
                 id="book-total"
@@ -352,12 +352,12 @@ export function BookFormModal({
                 required
                 value={totalPages}
                 onChange={(e) => setTotalPages(sanitizePositiveIntInput(e.target.value))}
-                className="min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink tabular-nums focus:border-accent focus:outline-none"
+                className="min-h-11 w-full rounded-lg border border-line bg-bg px-3 text-[15px] text-ink tabular-nums focus:border-accent focus:outline-none"
               />
             </div>
             <div>
-              <label htmlFor="book-current" className="mb-1 block text-xs font-medium text-ink-secondary">
-                Halaman Saat Ini
+              <label htmlFor="book-current" className="mb-1 block text-[13px] font-medium text-ink-secondary">
+                Halaman saat ini
               </label>
               <input
                 id="book-current"
@@ -368,21 +368,21 @@ export function BookFormModal({
                 }}
                 onChange={(e) => setCurrentPage(sanitizePageInput(e.target.value))}
                 placeholder="0 atau iv"
-                className="min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink tabular-nums placeholder:text-ink-muted focus:border-accent focus:outline-none"
+                className="min-h-11 w-full rounded-lg border border-line bg-bg px-3 text-[15px] text-ink tabular-nums placeholder:text-ink-muted focus:border-accent focus:outline-none"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label htmlFor="book-status" className="mb-1 block text-xs font-medium text-ink-secondary">
+              <label htmlFor="book-status" className="mb-1 block text-[13px] font-medium text-ink-secondary">
                 Status
               </label>
               <select
                 id="book-status"
                 value={status}
                 onChange={(e) => setStatus(e.target.value as BookStatus)}
-                className="min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink focus:border-accent focus:outline-none"
+                className="min-h-11 w-full rounded-lg border border-line bg-bg px-3 text-[15px] text-ink focus:border-accent focus:outline-none"
               >
                 {(Object.keys(BOOK_STATUS_LABELS) as BookStatus[]).map((key) => (
                   <option key={key} value={key}>
@@ -392,8 +392,8 @@ export function BookFormModal({
               </select>
             </div>
             <div>
-              <label htmlFor="book-line" className="mb-1 block text-xs font-medium text-ink-secondary">
-                Baris Terakhir (Opsional)
+              <label htmlFor="book-line" className="mb-1 block text-[13px] font-medium text-ink-secondary">
+                Baris terakhir (opsional)
               </label>
               <input
                 id="book-line"
@@ -402,14 +402,14 @@ export function BookFormModal({
                 value={currentLine}
                 onChange={(e) => setCurrentLine(sanitizePositiveIntInput(e.target.value))}
                 placeholder="Mis. 12"
-                className="min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink tabular-nums placeholder:text-ink-muted focus:border-accent focus:outline-none"
+                className="min-h-11 w-full rounded-lg border border-line bg-bg px-3 text-[15px] text-ink tabular-nums placeholder:text-ink-muted focus:border-accent focus:outline-none"
               />
             </div>
           </div>
 
           <div>
-            <label htmlFor="book-snippet" className="mb-1 block text-xs font-medium text-ink-secondary">
-              Kata/Kalimat Terakhir (Opsional)
+            <label htmlFor="book-snippet" className="mb-1 block text-[13px] font-medium text-ink-secondary">
+              Kata/kalimat terakhir (opsional)
             </label>
             <input
               id="book-snippet"
@@ -417,13 +417,13 @@ export function BookFormModal({
               value={lastSnippet}
               onChange={(e) => setLastSnippet(e.target.value)}
               placeholder="Potongan kalimat terakhir dibaca..."
-              className="min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+              className="min-h-11 w-full rounded-lg border border-line bg-bg px-3 text-[15px] text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
             />
           </div>
 
           <div>
-            <label htmlFor="book-cover" className="mb-1 block text-xs font-medium text-ink-secondary">
-              URL Sampul (Opsional)
+            <label htmlFor="book-cover" className="mb-1 block text-[13px] font-medium text-ink-secondary">
+              URL sampul (opsional)
             </label>
             <input
               id="book-cover"
@@ -431,7 +431,7 @@ export function BookFormModal({
               value={coverUrl}
               onChange={(e) => setCoverUrl(e.target.value)}
               placeholder="https://..."
-              className="min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+              className="min-h-11 w-full rounded-lg border border-line bg-bg px-3 text-[15px] text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
             />
           </div>
 
@@ -439,16 +439,16 @@ export function BookFormModal({
             <button
               type="button"
               onClick={onClose}
-              className="min-h-11 rounded-xl border border-line bg-elevated px-4 py-2.5 text-sm font-medium text-ink transition hover:bg-muted"
+              className="min-h-11 rounded-lg border border-line bg-card px-4 py-2.5 text-[15px] font-medium text-ink transition-colors duration-200 ease-out hover:bg-elevated"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="min-h-11 rounded-xl bg-accent px-5 py-2.5 text-sm font-semibold text-accent-ink transition hover:bg-accent-hover disabled:opacity-50"
+              className="min-h-11 rounded-lg bg-accent px-5 py-2.5 text-[15px] font-medium text-accent-ink transition-colors duration-200 ease-out hover:bg-accent-hover disabled:opacity-50"
             >
-              {saving ? 'Menyimpan...' : isEdit ? 'Simpan' : 'Tambah Buku'}
+              {saving ? 'Menyimpan...' : isEdit ? 'Simpan' : 'Tambah buku'}
             </button>
           </div>
         </form>

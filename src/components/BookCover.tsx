@@ -8,9 +8,9 @@ interface BookCoverProps {
 }
 
 const SIZE_CLASSES = {
-  sm: 'h-14 w-10 text-xs rounded-md',
-  md: 'h-20 w-14 text-sm rounded-lg',
-  lg: 'h-28 w-20 text-base rounded-xl',
+  sm: 'h-16 w-11 text-[13px] rounded-[3px]',
+  md: 'h-24 w-16 text-[15px] rounded-[4px]',
+  lg: 'h-36 w-24 sm:h-40 sm:w-28 text-[18px] rounded-[5px]',
 };
 
 export function BookCover({ title, coverUrl, size = 'md' }: BookCoverProps) {
@@ -25,7 +25,7 @@ export function BookCover({ title, coverUrl, size = 'md' }: BookCoverProps) {
         alt={`Sampul ${title}`}
         loading="lazy"
         onError={() => setFailedUrl(coverUrl ?? null)}
-        className={`${SIZE_CLASSES[size]} shrink-0 border border-line object-cover shadow-xs`}
+        className={`${SIZE_CLASSES[size]} shrink-0 object-cover shadow-xs ring-1 ring-black/10`}
       />
     );
   }
@@ -34,7 +34,7 @@ export function BookCover({ title, coverUrl, size = 'md' }: BookCoverProps) {
     <div
       aria-hidden="true"
       style={{ backgroundColor: placeholder.bg, color: placeholder.text }}
-      className={`${SIZE_CLASSES[size]} flex shrink-0 items-center justify-center border border-black/10 font-serif font-bold tracking-wide shadow-xs select-none`}
+      className={`${SIZE_CLASSES[size]} flex shrink-0 items-center justify-center font-serif font-medium tracking-wide shadow-xs ring-1 ring-black/10 select-none`}
     >
       {placeholder.initials}
     </div>

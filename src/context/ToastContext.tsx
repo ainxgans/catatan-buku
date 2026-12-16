@@ -66,10 +66,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         <div
           role="status"
           aria-live="polite"
-          className="pointer-events-none fixed inset-x-0 bottom-20 z-50 mx-auto flex max-w-md justify-center px-4"
+          className="pointer-events-none fixed inset-x-0 bottom-20 z-50 mx-auto flex max-w-md justify-center px-4 md:bottom-6"
         >
           <div
-            className={`pointer-events-auto flex items-center gap-2 rounded-xl border px-3.5 py-2.5 text-sm font-medium shadow-lg ${toneClass}`}
+            className={`pointer-events-auto flex items-center gap-2 rounded-lg border px-4 py-2.5 text-[15px] font-medium shadow-lg ${toneClass}`}
           >
             <Icon className="h-4 w-4 shrink-0" />
             <span>{toast.text}</span>

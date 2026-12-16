@@ -29,7 +29,7 @@ export function ConfirmModal({
   return (
     <Modal open={open} onClose={onClose} title={title}>
       <div className="space-y-4">
-        <p className="text-sm leading-relaxed text-ink-secondary">{message}</p>
+        <p className="text-[15px] leading-relaxed text-ink-secondary">{message}</p>
         {children}
         <div className="flex items-center justify-end gap-2.5 pt-1">
           <button
@@ -37,7 +37,7 @@ export function ConfirmModal({
             autoFocus
             onClick={onClose}
             disabled={isLoading}
-            className="min-h-11 rounded-xl border border-line bg-elevated px-4 py-2.5 text-sm font-medium text-ink transition hover:bg-muted disabled:opacity-50"
+            className="min-h-11 rounded-lg border border-line bg-card px-4 py-2.5 text-[15px] font-medium text-ink transition-colors duration-200 ease-out hover:bg-elevated disabled:opacity-50"
           >
             {cancelLabel}
           </button>
@@ -45,7 +45,7 @@ export function ConfirmModal({
             type="button"
             onClick={() => void onConfirm()}
             disabled={isLoading}
-            className={`min-h-11 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:opacity-50 ${
+            className={`min-h-11 rounded-lg px-4 py-2.5 text-[15px] font-medium transition-colors duration-200 ease-out disabled:opacity-50 ${
               destructive
                 ? 'bg-danger text-white hover:opacity-90'
                 : 'bg-accent text-accent-ink hover:bg-accent-hover'

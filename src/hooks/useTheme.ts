@@ -35,7 +35,7 @@ function applyThemeMeta(preference: ThemePreference, systemDark: boolean): void 
     'meta[name="theme-color"]',
   );
   if (themeColorMeta) {
-    themeColorMeta.content = resolvedDark ? '#141210' : '#faf7f2';
+    themeColorMeta.content = resolvedDark ? '#0f1217' : '#f8f9fa';
   }
 }
 

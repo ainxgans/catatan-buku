@@ -32,7 +32,7 @@ export function formatDurationHuman(totalSeconds: number): string {
 }
 
 export function formatEtaHours(hours: number): string {
-  if (!Number.isFinite(hours) || hours <= 0) return '—';
+  if (!Number.isFinite(hours) || hours <= 0) return '-';
   const totalMinutes = Math.round(hours * 60);
   if (totalMinutes < 60) {
     return `~${Math.max(1, totalMinutes)} mnt`;
@@ -86,12 +86,12 @@ export function calculateProgressPercent(currentPage: number, totalPages: number
 }
 
 const COVER_PALETTES = [
-  { bg: '#9a4e2a', text: '#faf7f2' },
-  { bg: '#2f5d50', text: '#faf7f2' },
-  { bg: '#3f4f73', text: '#faf7f2' },
-  { bg: '#7a4968', text: '#faf7f2' },
-  { bg: '#6d5c3d', text: '#faf7f2' },
-  { bg: '#4b5e40', text: '#faf7f2' },
+  { bg: '#1b4fd8', text: '#f8f9fa' },
+  { bg: '#1f5745', text: '#f8f9fa' },
+  { bg: '#6b2737', text: '#f8f9fa' },
+  { bg: '#2e3b4e', text: '#f8f9fa' },
+  { bg: '#433878', text: '#f8f9fa' },
+  { bg: '#2b303a', text: '#f8f9fa' },
 ];
 
 export function getBookCoverPlaceholder(title: string): {

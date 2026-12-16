@@ -3,56 +3,56 @@
 :root {
   color-scheme: light dark;
 
-  --bg-page-light: #faf7f2;
-  --bg-page-dark: #141210;
+  --bg-page-light: #f8f9fa;
+  --bg-page-dark: #0f1217;
 
   --bg-card-light: #ffffff;
-  --bg-card-dark: #1d1a17;
+  --bg-card-dark: #161b22;
 
-  --bg-elevated-light: #f3ede4;
-  --bg-elevated-dark: #27231e;
+  --bg-elevated-light: #eff1f4;
+  --bg-elevated-dark: #1e2530;
 
-  --bg-muted-light: #ebe4d8;
-  --bg-muted-dark: #302b25;
+  --bg-muted-light: #e4e8ee;
+  --bg-muted-dark: #27303d;
 
-  --ink-primary-light: #1f1b16;
-  --ink-primary-dark: #f2ece3;
+  --ink-primary-light: #111418;
+  --ink-primary-dark: #eef1f6;
 
-  --ink-secondary-light: #595045;
-  --ink-secondary-dark: #b9ae9f;
+  --ink-secondary-light: #4b5563;
+  --ink-secondary-dark: #a6b0bf;
 
-  --ink-muted-light: #7c7163;
-  --ink-muted-dark: #8e8476;
+  --ink-muted-light: #647082;
+  --ink-muted-dark: #7d899b;
 
-  --line-light: #e4dccf;
-  --line-dark: #332d26;
+  --line-light: #dde2e9;
+  --line-dark: #262e3a;
 
-  --accent-primary-light: #9a4e2a;
-  --accent-primary-dark: #e08a5e;
+  --accent-primary-light: #1b4fd8;
+  --accent-primary-dark: #6d9eff;
 
-  --accent-hover-light: #824021;
-  --accent-hover-dark: #eba078;
+  --accent-hover-light: #153eb0;
+  --accent-hover-dark: #8ab2ff;
 
-  --accent-soft-light: #f5e6dc;
-  --accent-soft-dark: #382319;
+  --accent-soft-light: #e8eefc;
+  --accent-soft-dark: #18253d;
 
   --accent-ink-light: #ffffff;
-  --accent-ink-dark: #1d120c;
+  --accent-ink-dark: #0b1220;
 
-  --success-light: #2a6b48;
-  --success-dark: #63c18c;
-  --success-soft-light: #e2f2e9;
-  --success-soft-dark: #183224;
+  --success-light: #176947;
+  --success-dark: #55c595;
+  --success-soft-light: #e5f5ee;
+  --success-soft-dark: #142e23;
 
-  --warning-light: #9e6514;
-  --warning-dark: #eab054;
-  --warning-soft-light: #f9eed9;
-  --warning-soft-dark: #362814;
+  --warning-light: #9a5b08;
+  --warning-dark: #e8ac4f;
+  --warning-soft-light: #fdf2df;
+  --warning-soft-dark: #332510;
 
-  --danger-light: #b63932;
-  --danger-dark: #ef746c;
-  --danger-soft-light: #fbe5e3;
-  --danger-soft-dark: #3b1c1a;
+  --danger-light: #b42318;
+  --danger-dark: #f47168;
+  --danger-soft-light: #fceae8;
+  --danger-soft-dark: #381817;
 
   /* Default light tokens for older browsers without light-dark() */
   --bg-page: var(--bg-page-light);
@@ -128,6 +128,8 @@
 }
 
 @theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
   --color-bg: var(--bg-page);
   --color-card: var(--bg-card);
   --color-elevated: var(--bg-elevated);
@@ -152,9 +154,10 @@ html,
 body {
   background-color: var(--bg-page);
   color: var(--ink-primary);
-  font-family:
-    system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-    "Helvetica Neue", Arial, sans-serif;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -164,7 +167,7 @@ dialog:modal {
 }
 
 dialog::backdrop {
-  background: rgb(15 12 9 / 0.55);
+  background: rgb(11 15 22 / 0.55);
   backdrop-filter: blur(2px);
   overflow: hidden;
   overscroll-behavior: contain;
@@ -180,4 +183,15 @@ input[type="number"]::-webkit-outer-spin-button {
 input[type="number"] {
   -moz-appearance: textfield;
   appearance: textfield;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

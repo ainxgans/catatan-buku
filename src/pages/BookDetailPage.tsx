@@ -6,14 +6,10 @@ import {
   Pencil,
   Trash2,
   Play,
-  Bookmark,
   Plus,
   Search,
   Copy,
   ChevronDown,
-  FileText,
-  Quote,
-  History,
 } from 'lucide-react';
 import {
   db,
@@ -150,20 +146,20 @@ export function BookDetailPage() {
 
   if (book === undefined) {
     return (
-      <div className="space-y-4 p-4">
-        <div className="h-10 w-32 animate-pulse rounded-xl bg-elevated" />
-        <div className="h-44 animate-pulse rounded-2xl bg-elevated" />
+      <div className="space-y-6">
+        <div className="h-10 w-32 animate-pulse rounded-lg bg-elevated" />
+        <div className="h-44 animate-pulse rounded-lg bg-elevated" />
       </div>
     );
   }
 
   if (!book) {
     return (
-      <div className="px-4 pt-6 text-center">
-        <p className="text-sm font-semibold text-ink">Buku tidak ditemukan.</p>
+      <div className="py-16 text-center">
+        <p className="text-[15px] font-medium text-ink">Buku tidak ditemukan.</p>
         <Link
           to="/"
-          className="mt-3 inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink"
+          className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 text-[15px] font-medium text-accent-ink transition-colors duration-200 ease-out hover:bg-accent-hover"
         >
           <ArrowLeft className="h-4 w-4" />
           <span>Kembali ke Perpustakaan</span>
@@ -173,24 +169,29 @@ export function BookDetailPage() {
   }
 
   const percent = calculateProgressPercent(book.currentPage, book.totalPages);
+  const hasLastPosition =
+    book.currentPage > 0 ||
+    Boolean(book.currentPageLabel) ||
+    Boolean(book.currentLine) ||
+    Boolean(book.lastSnippet);
 
   return (
-    <div className="space-y-4 px-4 pt-3">
+    <div className="space-y-8">
       <div className="flex items-center justify-between gap-2">
         <Link
           to="/"
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-xl px-2 text-sm font-medium text-ink-secondary transition hover:bg-elevated hover:text-ink"
+          className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 text-[15px] font-medium text-ink-secondary transition-colors duration-200 ease-out hover:bg-elevated hover:text-ink"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Buku</span>
+          <span>Perpustakaan</span>
         </Link>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => setEditBookOpen(true)}
             aria-label="Edit buku"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-card text-ink-secondary transition hover:bg-elevated hover:text-ink"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-ink-secondary transition-colors duration-200 ease-out hover:bg-elevated hover:text-ink"
           >
             <Pencil className="h-4 w-4" />
           </button>
@@ -198,84 +199,70 @@ export function BookDetailPage() {
             type="button"
             onClick={() => setDeleteBookOpen(true)}
             aria-label="Hapus buku"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-card text-danger transition hover:bg-danger-soft"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-ink-secondary transition-colors duration-200 ease-out hover:bg-danger-soft hover:text-danger"
           >
             <Trash2 className="h-4 w-4" />
           </button>
         </div>
       </div>
 
-      <section className="space-y-4 rounded-2xl border border-line bg-card p-4 shadow-2xs">
-        <div className="flex gap-3.5">
+      <section className="space-y-6 border-b border-line pb-8">
+        <div className="flex items-start gap-5">
           <BookCover title={book.title} coverUrl={book.coverUrl} size="lg" />
-          <div className="min-w-0 flex-1 space-y-1.5">
-            <span className="inline-flex rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-semibold text-accent">
-              {BOOK_STATUS_LABELS[book.status]}
-            </span>
-            <h1 className="text-lg font-bold leading-snug text-ink">{book.title}</h1>
-            <p className="text-xs text-ink-secondary">{book.author}</p>
+          <div className="min-w-0 flex-1 space-y-2">
+            <h1 className="font-serif text-[1.875rem] font-medium leading-[1.12] tracking-[-0.025em] text-ink sm:text-[2.25rem]">
+              {book.title}
+            </h1>
+            <p className="text-[15px] text-ink-secondary">{book.author}</p>
+            <p className="text-[13px] text-ink-muted tabular-nums">
+              {BOOK_STATUS_LABELS[book.status]} · {book.currentPage} / {book.totalPages} hal ·{' '}
+              <span className="font-medium text-ink">{percent}%</span>
+            </p>
           </div>
         </div>
 
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-xs">
-            <span className="font-medium text-ink-secondary tabular-nums">
-              {book.currentPage} / {book.totalPages} halaman
-            </span>
-            <span className="font-bold text-accent tabular-nums">{percent}%</span>
-          </div>
-          <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-            <div
-              className="h-full rounded-full bg-accent transition-all duration-300"
-              style={{ width: `${percent}%` }}
-            />
-          </div>
+        <div className="h-[2px] w-full overflow-hidden rounded-full bg-muted">
+          <div
+            className="h-full rounded-full bg-accent transition-[width] duration-300 ease-out"
+            style={{ width: `${percent}%` }}
+          />
         </div>
 
-        {(book.currentPage > 0 ||
-          Boolean(book.currentPageLabel) ||
-          book.currentLine ||
-          book.lastSnippet) && (
-          <div className="rounded-xl bg-elevated p-3 text-xs">
-            <div className="flex items-center gap-1.5 font-semibold text-ink">
-              <Bookmark className="h-3.5 w-3.5 text-accent" />
-              <span>
-                Posisi Terakhir: Hal. {formatPageDisplay(book.currentPage, book.currentPageLabel)}
-                {book.currentLine ? ` • Baris ${book.currentLine}` : ''}
-              </span>
-            </div>
+        {hasLastPosition && (
+          <div className="border-l-2 border-accent pl-3.5 text-[13px] text-ink-secondary">
+            <p className="font-medium text-ink">
+              Posisi terakhir: Hal. {formatPageDisplay(book.currentPage, book.currentPageLabel)}
+              {book.currentLine ? ` · Baris ${book.currentLine}` : ''}
+            </p>
             {book.lastSnippet && (
-              <p className="mt-1 italic text-ink-secondary">“{book.lastSnippet}”</p>
+              <p className="mt-0.5 italic text-ink-muted">“{book.lastSnippet}”</p>
             )}
           </div>
         )}
 
-        <Link
-          to={`/timer?bookId=${book.id}`}
-          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-sm font-semibold text-accent-ink shadow-xs transition hover:bg-accent-hover"
-        >
-          <Play className="h-4 w-4 fill-current" />
-          <span>Mulai Baca</span>
-        </Link>
+        <div>
+          <Link
+            to={`/timer?bookId=${book.id}`}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent px-5 text-[15px] font-medium text-accent-ink transition-colors duration-200 ease-out hover:bg-accent-hover sm:w-auto"
+          >
+            <Play className="h-4 w-4 fill-current" />
+            <span>Mulai baca</span>
+          </Link>
+        </div>
       </section>
 
       <div
         role="tablist"
         aria-label="Detail buku"
-        className="grid grid-cols-3 gap-1.5 rounded-2xl border border-line bg-card p-1.5"
+        className="flex items-center gap-6 border-b border-line"
       >
         {(
           [
-            { key: 'notes', label: 'Catatan', count: notes.length, icon: FileText },
-            { key: 'quotes', label: 'Kutipan', count: quotes.length, icon: Quote },
-            {
-              key: 'history',
-              label: 'Riwayat',
-              count: sessions?.length ?? 0,
-              icon: History,
-            },
+            { key: 'notes', label: 'Catatan', count: notes.length },
+            { key: 'quotes', label: 'Kutipan', count: quotes.length },
+            { key: 'history', label: 'Riwayat', count: sessions?.length ?? 0 },
           ] as const
-        ).map(({ key, label, count, icon: Icon }) => {
+        ).map(({ key, label, count }) => {
           const isActive = activeTab === key;
           return (
             <button
@@ -284,29 +271,22 @@ export function BookDetailPage() {
               role="tab"
               aria-selected={isActive}
               onClick={() => setActiveTab(key)}
-              className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-2 text-xs font-semibold transition ${
+              className={`-mb-px inline-flex min-h-11 items-center gap-1.5 border-b-2 text-[15px] font-medium transition-colors duration-200 ease-out ${
                 isActive
-                  ? 'bg-accent text-accent-ink shadow-2xs'
-                  : 'text-ink-secondary hover:bg-elevated'
+                  ? 'border-accent text-ink'
+                  : 'border-transparent text-ink-secondary hover:text-ink'
               }`}
             >
-              <Icon className="h-3.5 w-3.5" />
               <span>{label}</span>
-              <span
-                className={`rounded-full px-1.5 py-0.5 text-[10px] tabular-nums ${
-                  isActive ? 'bg-white/20 text-accent-ink' : 'bg-elevated text-ink-muted'
-                }`}
-              >
-                {count}
-              </span>
+              <span className="text-[13px] text-ink-muted tabular-nums">{count}</span>
             </button>
           );
         })}
       </div>
 
       {activeTab === 'notes' && (
-        <section className="space-y-3">
-          <div className="flex gap-2">
+        <section className="space-y-6">
+          <div className="flex gap-2.5">
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
               <input
@@ -314,7 +294,7 @@ export function BookDetailPage() {
                 value={noteSearch}
                 onChange={(e) => setNoteSearch(e.target.value)}
                 placeholder="Cari catatan atau bab..."
-                className="min-h-11 w-full rounded-xl border border-line bg-card pl-9 pr-3 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+                className="min-h-11 w-full rounded-lg border border-line bg-card pl-9 pr-3 text-[15px] text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
               />
             </div>
             <button
@@ -322,48 +302,42 @@ export function BookDetailPage() {
               onClick={() =>
                 setNoteModalState({ open: true, type: 'note', note: null })
               }
-              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl bg-accent px-3.5 text-xs font-semibold text-accent-ink transition hover:bg-accent-hover"
+              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg bg-accent px-4 text-[15px] font-medium text-accent-ink transition-colors duration-200 ease-out hover:bg-accent-hover"
             >
               <Plus className="h-4 w-4" />
-              <span>Catatan</span>
+              <span>Tambah catatan</span>
             </button>
           </div>
 
           {groupedNotes.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-line bg-card/60 p-8 text-center text-xs text-ink-secondary">
+            <p className="py-12 text-center text-[15px] text-ink-secondary">
               {noteSearch.trim()
                 ? 'Tidak ada catatan yang cocok dengan pencarian.'
                 : 'Belum ada catatan bab. Catat poin penting saat membaca.'}
-            </div>
+            </p>
           ) : (
-            <div className="space-y-3">
+            <div className="divide-y divide-line border-t border-line">
               {groupedNotes.map(([chapter, chapterNotes]) => (
-                <details
-                  key={chapter}
-                  open
-                  className="group overflow-hidden rounded-2xl border border-line bg-card"
-                >
-                  <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 bg-elevated px-3.5 py-2.5 text-sm font-semibold text-ink">
-                    <span className="flex items-center gap-2">
+                <details key={chapter} open className="group">
+                  <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 py-3 text-[18px] font-medium text-ink">
+                    <span className="flex items-baseline gap-2.5">
                       <span>{chapter}</span>
-                      <span className="rounded-full bg-card px-2 py-0.5 text-[11px] font-medium text-ink-secondary tabular-nums">
+                      <span className="text-[13px] font-normal text-ink-muted tabular-nums">
                         {chapterNotes.length}
                       </span>
                     </span>
-                    <ChevronDown className="h-4 w-4 text-ink-muted transition group-open:rotate-180" />
+                    <ChevronDown className="h-4 w-4 text-ink-muted transition-transform duration-200 ease-out group-open:rotate-180" />
                   </summary>
-                  <div className="divide-y divide-line">
+                  <div className="divide-y divide-line pb-4">
                     {chapterNotes.map((n) => (
-                      <article key={n.id} className="space-y-2 p-3.5">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2 text-[11px] text-ink-muted">
-                            {(n.pageLabel || n.pageNumber) && (
-                              <span className="rounded-md bg-accent-soft px-2 py-0.5 font-semibold text-accent tabular-nums">
-                                Hal. {n.pageLabel ?? n.pageNumber}
-                              </span>
-                            )}
-                            <span>{formatDateId(n.createdAt)}</span>
-                          </div>
+                      <article key={n.id} className="space-y-2 py-4">
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-[13px] text-ink-muted tabular-nums">
+                            {n.pageLabel || n.pageNumber
+                              ? `Hal. ${n.pageLabel ?? n.pageNumber} · `
+                              : ''}
+                            {formatDateId(n.createdAt)}
+                          </p>
                           <div className="flex items-center gap-1">
                             <button
                               type="button"
@@ -371,7 +345,7 @@ export function BookDetailPage() {
                               onClick={() =>
                                 setNoteModalState({ open: true, type: 'note', note: n })
                               }
-                              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted hover:bg-elevated hover:text-ink"
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 ease-out hover:bg-elevated hover:text-ink"
                             >
                               <Pencil className="h-3.5 w-3.5" />
                             </button>
@@ -379,13 +353,13 @@ export function BookDetailPage() {
                               type="button"
                               aria-label="Hapus catatan"
                               onClick={() => setDeleteNoteTarget(n)}
-                              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted hover:bg-danger-soft hover:text-danger"
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 ease-out hover:bg-danger-soft hover:text-danger"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
                           </div>
                         </div>
-                        <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink">
+                        <p className="max-w-[65ch] whitespace-pre-wrap text-[15px] leading-relaxed text-ink">
                           {n.content}
                         </p>
                       </article>
@@ -399,49 +373,51 @@ export function BookDetailPage() {
       )}
 
       {activeTab === 'quotes' && (
-        <section className="space-y-3">
+        <section className="space-y-4">
           <div className="flex justify-end">
             <button
               type="button"
               onClick={() =>
                 setNoteModalState({ open: true, type: 'quote', note: null })
               }
-              className="inline-flex min-h-11 items-center gap-1.5 rounded-xl bg-accent px-4 text-xs font-semibold text-accent-ink transition hover:bg-accent-hover"
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-accent px-4 text-[15px] font-medium text-accent-ink transition-colors duration-200 ease-out hover:bg-accent-hover"
             >
               <Plus className="h-4 w-4" />
-              <span>Tambah Kutipan</span>
+              <span>Tambah kutipan</span>
             </button>
           </div>
 
           {quotes.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-line bg-card/60 p-8 text-center text-xs text-ink-secondary">
+            <p className="py-12 text-center text-[15px] text-ink-secondary">
               Belum ada kutipan tersimpan untuk buku ini.
-            </div>
+            </p>
           ) : (
-            <div className="space-y-3">
+            <div className="divide-y divide-line border-t border-line">
               {quotes.map((q) => (
-                <article
-                  key={q.id}
-                  className="rounded-2xl border border-line border-l-4 border-l-accent bg-card p-4 shadow-2xs"
-                >
-                  <blockquote className="whitespace-pre-wrap font-serif text-[15px] italic leading-relaxed text-ink">
+                <article key={q.id} className="py-6">
+                  <blockquote className="max-w-[65ch] whitespace-pre-wrap font-serif text-[18px] italic leading-relaxed text-ink">
                     “{q.content}”
                   </blockquote>
-                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2.5 text-xs text-ink-secondary">
-                    <div className="flex flex-wrap items-center gap-2">
+                  <div className="mt-3 flex items-center justify-between gap-2 text-[13px] text-ink-secondary">
+                    <div className="flex flex-wrap items-center gap-2 tabular-nums">
                       {(q.pageLabel || q.pageNumber) && (
-                        <span className="font-semibold text-accent tabular-nums">
+                        <span className="font-medium text-ink">
                           Hal. {q.pageLabel ?? q.pageNumber}
                         </span>
                       )}
-                      {q.chapter && <span>• {q.chapter}</span>}
+                      {q.chapter && (
+                        <span className="text-ink-muted">
+                          {q.pageLabel || q.pageNumber ? '· ' : ''}
+                          {q.chapter}
+                        </span>
+                      )}
                     </div>
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
                         aria-label="Salin kutipan"
                         onClick={() => void handleCopyQuote(q.content)}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted hover:bg-elevated hover:text-ink"
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 ease-out hover:bg-elevated hover:text-ink"
                       >
                         <Copy className="h-3.5 w-3.5" />
                       </button>
@@ -451,7 +427,7 @@ export function BookDetailPage() {
                         onClick={() =>
                           setNoteModalState({ open: true, type: 'quote', note: q })
                         }
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted hover:bg-elevated hover:text-ink"
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 ease-out hover:bg-elevated hover:text-ink"
                       >
                         <Pencil className="h-3.5 w-3.5" />
                       </button>
@@ -459,7 +435,7 @@ export function BookDetailPage() {
                         type="button"
                         aria-label="Hapus kutipan"
                         onClick={() => setDeleteNoteTarget(q)}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted hover:bg-danger-soft hover:text-danger"
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 ease-out hover:bg-danger-soft hover:text-danger"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -473,44 +449,37 @@ export function BookDetailPage() {
       )}
 
       {activeTab === 'history' && (
-        <section className="space-y-3">
+        <section>
           {!sessions || sessions.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-line bg-card/60 p-8 text-center text-xs text-ink-secondary">
+            <p className="py-12 text-center text-[15px] text-ink-secondary">
               Belum ada riwayat sesi baca untuk buku ini.
-            </div>
+            </p>
           ) : (
-            <div className="space-y-2.5">
+            <div className="divide-y divide-line border-t border-line">
               {sessions.map((s) => {
                 const pagesDelta = Math.max(0, s.endPage - s.startPage);
                 const speed = calculatePagesPerHour(pagesDelta, s.durationSeconds);
                 return (
                   <article
                     key={s.id}
-                    className="flex items-start justify-between gap-3 rounded-2xl border border-line bg-card p-3.5"
+                    className="flex items-start justify-between gap-4 py-4"
                   >
                     <div className="min-w-0 flex-1 space-y-1">
-                      <p className="text-xs font-medium text-ink-secondary">
+                      <p className="text-[13px] text-ink-muted">
                         {formatDateTimeId(s.startedAt)}
                       </p>
-                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm font-semibold text-ink">
-                        <span className="tabular-nums">
-                          Hal. {formatPageDisplay(s.startPage, s.startPageLabel)} →{' '}
-                          {formatPageDisplay(s.endPage, s.endPageLabel)}
-                        </span>
-                        <span className="rounded-md bg-success-soft px-2 py-0.5 text-xs font-semibold text-success tabular-nums">
-                          +{pagesDelta} hal
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-secondary">
-                        <span>Durasi: {formatDurationHuman(s.durationSeconds)}</span>
-                        <span>
-                          Kecepatan:{' '}
-                          {speed !== null ? `${speed.toFixed(1)} hal/jam` : '—'}
-                        </span>
-                        {s.endLine && <span>Baris {s.endLine}</span>}
-                      </div>
+                      <p className="text-[15px] font-medium text-ink tabular-nums">
+                        Hal. {formatPageDisplay(s.startPage, s.startPageLabel)} →{' '}
+                        {formatPageDisplay(s.endPage, s.endPageLabel)}{' '}
+                        <span className="text-success">(+{pagesDelta} hal)</span>
+                      </p>
+                      <p className="text-[13px] text-ink-secondary tabular-nums">
+                        Durasi {formatDurationHuman(s.durationSeconds)} · Kecepatan{' '}
+                        {speed !== null ? `${speed.toFixed(1)} hal/jam` : '-'}
+                        {s.endLine ? ` · Baris ${s.endLine}` : ''}
+                      </p>
                       {s.endSnippet && (
-                        <p className="truncate text-xs italic text-ink-muted">
+                        <p className="truncate text-[13px] italic text-ink-muted">
                           “{s.endSnippet}”
                         </p>
                       )}
@@ -520,7 +489,7 @@ export function BookDetailPage() {
                       type="button"
                       aria-label="Hapus sesi"
                       onClick={() => s.id && setDeleteSessionId(s.id)}
-                      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-ink-muted transition hover:bg-danger-soft hover:text-danger"
+                      className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 ease-out hover:bg-danger-soft hover:text-danger"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>

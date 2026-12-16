@@ -1,12 +1,13 @@
 import { Outlet } from 'react-router-dom';
 import { OfflineBanner } from './OfflineBanner';
-import { BottomNav } from './BottomNav';
+import { BottomNav, TopNav } from './BottomNav';
 
 export function AppShell() {
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col bg-bg text-ink sm:border-x sm:border-line sm:shadow-sm">
+    <div className="flex min-h-dvh flex-col bg-bg text-ink">
       <OfflineBanner />
-      <main className="flex-1 pb-20">
+      <TopNav />
+      <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-6 pb-24 md:px-8 md:pt-10 md:pb-16">
         <Outlet />
       </main>
       <BottomNav />
