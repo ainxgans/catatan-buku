@@ -10,6 +10,7 @@ import {
   HardDrive,
   Wifi,
   WifiOff,
+  KeyRound,
 } from 'lucide-react';
 import { db } from '../db/db';
 import {
@@ -22,6 +23,10 @@ import { useTheme, type ThemePreference } from '../hooks/useTheme';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useToast } from '../context/ToastContext';
 import { downloadMarkdown, generateNotesMarkdown } from '../utils/markdownExport';
+import {
+  getGoogleBooksApiKey,
+  setGoogleBooksApiKey,
+} from '../utils/bookSearch';
 import { toLocalDateKey } from '../utils/format';
 import { ConfirmModal } from '../components/ConfirmModal';
 
@@ -41,6 +46,10 @@ export function SettingsPage() {
 
   const [mdBookId, setMdBookId] = useState<string>('all');
   const [storageInfo, setStorageInfo] = useState<string | null>(null);
+  const [googleApiKey, setGoogleApiKey] = useState<string>(getGoogleBooksApiKey);
+  const [hasSavedApiKey, setHasSavedApiKey] = useState<boolean>(
+    () => Boolean(getGoogleBooksApiKey()),
+  );
 
   useEffect(() => {
     if (navigator.storage?.estimate) {
@@ -96,6 +105,20 @@ export function SettingsPage() {
     } finally {
       setImporting(false);
     }
+  }
+
+  function handleSaveGoogleApiKey() {
+    setGoogleBooksApiKey(googleApiKey);
+    const saved = Boolean(googleApiKey.trim());
+    setHasSavedApiKey(saved);
+    showToast(saved ? 'API key Google Books disimpan' : 'API key dihapus');
+  }
+
+  function handleClearGoogleApiKey() {
+    setGoogleApiKey('');
+    setGoogleBooksApiKey('');
+    setHasSavedApiKey(false);
+    showToast('API key dihapus');
   }
 
   function handleExportMarkdown() {
@@ -233,6 +256,49 @@ export function SettingsPage() {
             <FileText className="h-4 w-4" />
             <span>Unduh .md</span>
           </button>
+        </div>
+      </section>
+
+      <section className="space-y-3 rounded-2xl border border-line bg-card p-4 shadow-2xs">
+        <div className="flex items-start gap-2.5">
+          <KeyRound className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+          <div>
+            <h2 className="text-sm font-bold text-ink">
+              Pencarian Buku (Google Books API)
+            </h2>
+            <p className="mt-0.5 text-xs text-ink-secondary">
+              Opsional: Google Books mewajibkan API key gratis (Google Cloud Console →
+              Books API) untuk katalog buku Indonesia yang lebih lengkap. Tanpa key,
+              pencarian memakai Open Library. Disimpan lokal di perangkat ini.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex gap-2">
+          <input
+            type="password"
+            aria-label="Google Books API Key"
+            value={googleApiKey}
+            onChange={(e) => setGoogleApiKey(e.target.value)}
+            placeholder="AIza..."
+            className="min-h-11 flex-1 rounded-xl border border-line bg-bg px-3 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={handleSaveGoogleApiKey}
+            className="min-h-11 shrink-0 rounded-xl bg-accent px-4 text-xs font-semibold text-accent-ink transition hover:bg-accent-hover"
+          >
+            Simpan
+          </button>
+          {hasSavedApiKey && (
+            <button
+              type="button"
+              onClick={handleClearGoogleApiKey}
+              className="min-h-11 shrink-0 rounded-xl border border-line bg-elevated px-3 text-xs font-semibold text-ink-secondary transition hover:bg-danger-soft hover:text-danger"
+            >
+              Hapus
+            </button>
+          )}
         </div>
       </section>
 

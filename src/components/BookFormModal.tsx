@@ -14,15 +14,12 @@ import {
   sanitizePageInput,
   sanitizePositiveIntInput,
 } from '../utils/format';
+import {
+  getGoogleBooksApiKey,
+  searchBooksOnline,
+  type BookSearchResult,
+} from '../utils/bookSearch';
 import { Modal } from './Modal';
-
-interface OpenLibraryDoc {
-  key: string;
-  title?: string;
-  author_name?: string[];
-  number_of_pages_median?: number;
-  cover_i?: number;
-}
 
 interface BookFormModalProps {
   open: boolean;
@@ -52,17 +49,18 @@ export function BookFormModal({
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  const [olQuery, setOlQuery] = useState('');
-  const [olResults, setOlResults] = useState<OpenLibraryDoc[]>([]);
-  const [olLoading, setOlLoading] = useState(false);
-  const [olError, setOlError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<BookSearchResult[]>([]);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchMessage, setSearchMessage] = useState<string | null>(null);
+  const hasGoogleKey = Boolean(getGoogleBooksApiKey());
 
   useEffect(() => {
     if (!open) return;
     setFormError(null);
-    setOlQuery('');
-    setOlResults([]);
-    setOlError(null);
+    setSearchQuery('');
+    setSearchResults([]);
+    setSearchMessage(null);
 
     if (book) {
       setTitle(book.title);
@@ -85,52 +83,52 @@ export function BookFormModal({
     }
   }, [open, book, defaultStatus]);
 
-  async function handleOpenLibrarySearch() {
-    const q = olQuery.trim();
+  async function handleBookSearch() {
+    const q = searchQuery.trim();
     if (!q || !isOnline) return;
 
-    setOlLoading(true);
-    setOlError(null);
+    setSearchLoading(true);
+    setSearchMessage(null);
     const controller = new AbortController();
     const timeoutId = window.setTimeout(() => controller.abort(), 8000);
 
     try {
-      const res = await fetch(
-        `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=5`,
-        { signal: controller.signal },
+      const { results, fallbackNotice } = await searchBooksOnline(
+        q,
+        controller.signal,
       );
-      if (!res.ok) {
-        throw new Error('Gagal menghubungi Open Library');
-      }
-      const data = (await res.json()) as { docs?: OpenLibraryDoc[] };
-      const docs = data.docs ?? [];
-      setOlResults(docs);
-      if (docs.length === 0) {
-        setOlError('Tidak ada hasil ditemukan.');
+      setSearchResults(results);
+      if (results.length === 0) {
+        setSearchMessage('Tidak ada hasil ditemukan.');
+      } else if (fallbackNotice) {
+        setSearchMessage(fallbackNotice);
       }
     } catch (err) {
-      setOlError(
+      setSearchMessage(
         err instanceof Error && err.name === 'AbortError'
           ? 'Pencarian timeout. Coba lagi atau isi manual.'
-          : 'Gagal mencari di Open Library. Isi manual saja.',
+          : 'Gagal mencari buku online. Isi manual saja.',
       );
     } finally {
       window.clearTimeout(timeoutId);
-      setOlLoading(false);
+      setSearchLoading(false);
     }
   }
 
-  function applyOpenLibraryResult(doc: OpenLibraryDoc) {
-    if (doc.title) setTitle(doc.title);
-    if (doc.author_name?.length) setAuthor(doc.author_name[0]);
-    if (doc.number_of_pages_median && doc.number_of_pages_median > 0) {
-      setTotalPages(String(doc.number_of_pages_median));
+  function applySearchResult(result: BookSearchResult) {
+    setTitle(result.title);
+    setAuthor(result.author);
+    if (result.totalPages && result.totalPages > 0) {
+      setTotalPages(String(result.totalPages));
     }
-    if (doc.cover_i) {
-      setCoverUrl(`https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg`);
+    if (result.coverUrl) {
+      setCoverUrl(result.coverUrl);
     }
-    setOlResults([]);
-    showToast('Detail buku diisi dari Open Library', 'info');
+    setSearchResults([]);
+    showToast(
+      `Detail buku diisi dari ${result.source === 'google' ? 'Google Books' : 'Open Library'}`,
+      'info',
+    );
   }
 
   async function handleSubmit(e: FormEvent) {
@@ -207,22 +205,27 @@ export function BookFormModal({
           <div className="rounded-xl border border-line bg-elevated p-3">
             {isOnline ? (
               <div className="space-y-2.5">
-                <label
-                  htmlFor="ol-search"
-                  className="block text-xs font-semibold uppercase tracking-wide text-ink-secondary"
-                >
-                  Cari via Open Library (Opsional)
-                </label>
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="book-online-search"
+                    className="block text-xs font-semibold uppercase tracking-wide text-ink-secondary"
+                  >
+                    Cari Buku Online (Opsional)
+                  </label>
+                  <span className="rounded-full bg-card px-2 py-0.5 text-[10px] font-medium text-ink-muted">
+                    {hasGoogleKey ? 'Google Books + Open Library' : 'Open Library'}
+                  </span>
+                </div>
                 <div className="flex gap-2">
                   <input
-                    id="ol-search"
+                    id="book-online-search"
                     type="search"
-                    value={olQuery}
-                    onChange={(e) => setOlQuery(e.target.value)}
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter') {
                         e.preventDefault();
-                        void handleOpenLibrarySearch();
+                        void handleBookSearch();
                       }
                     }}
                     placeholder="Judul atau penulis..."
@@ -230,12 +233,12 @@ export function BookFormModal({
                   />
                   <button
                     type="button"
-                    onClick={() => void handleOpenLibrarySearch()}
-                    disabled={olLoading || !olQuery.trim()}
-                    aria-label="Cari di Open Library"
+                    onClick={() => void handleBookSearch()}
+                    disabled={searchLoading || !searchQuery.trim()}
+                    aria-label="Cari buku online"
                     className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl bg-accent px-3.5 text-sm font-medium text-accent-ink transition hover:bg-accent-hover disabled:opacity-50"
                   >
-                    {olLoading ? (
+                    {searchLoading ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
                       <Search className="h-4 w-4" />
@@ -243,20 +246,29 @@ export function BookFormModal({
                   </button>
                 </div>
 
-                {olError && <p className="text-xs text-ink-secondary">{olError}</p>}
+                {!hasGoogleKey && (
+                  <p className="text-[11px] text-ink-muted">
+                    Ingin hasil buku Indonesia lebih lengkap? Tambahkan Google Books API
+                    Key di Pengaturan.
+                  </p>
+                )}
 
-                {olResults.length > 0 && (
+                {searchMessage && (
+                  <p className="text-xs text-ink-secondary">{searchMessage}</p>
+                )}
+
+                {searchResults.length > 0 && (
                   <ul className="divide-y divide-line overflow-hidden rounded-xl border border-line bg-card">
-                    {olResults.map((doc) => (
-                      <li key={doc.key}>
+                    {searchResults.map((result) => (
+                      <li key={result.id}>
                         <button
                           type="button"
-                          onClick={() => applyOpenLibraryResult(doc)}
+                          onClick={() => applySearchResult(result)}
                           className="flex w-full items-center gap-3 p-2.5 text-left transition hover:bg-elevated"
                         >
-                          {doc.cover_i ? (
+                          {result.coverUrl ? (
                             <img
-                              src={`https://covers.openlibrary.org/b/id/${doc.cover_i}-S.jpg`}
+                              src={result.coverUrl}
                               alt=""
                               className="h-11 w-8 shrink-0 rounded border border-line object-cover"
                             />
@@ -265,15 +277,16 @@ export function BookFormModal({
                           )}
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-sm font-medium text-ink">
-                              {doc.title ?? 'Tanpa Judul'}
+                              {result.title}
                             </p>
                             <p className="truncate text-xs text-ink-secondary">
-                              {doc.author_name?.[0] ?? 'Penulis tidak diketahui'}
-                              {doc.number_of_pages_median
-                                ? ` • ${doc.number_of_pages_median} hal`
-                                : ''}
+                              {result.author}
+                              {result.totalPages ? ` • ${result.totalPages} hal` : ''}
                             </p>
                           </div>
+                          <span className="shrink-0 rounded-md bg-elevated px-1.5 py-0.5 text-[10px] font-medium text-ink-muted">
+                            {result.source === 'google' ? 'Google' : 'Open Library'}
+                          </span>
                         </button>
                       </li>
                     ))}
@@ -283,7 +296,7 @@ export function BookFormModal({
             ) : (
               <div className="flex items-center gap-2 text-xs text-ink-secondary">
                 <WifiOff className="h-4 w-4 shrink-0 text-warning" />
-                <span>Pencarian Open Library nonaktif saat offline. Isi detail secara manual.</span>
+                <span>Pencarian online nonaktif saat offline. Isi detail secara manual.</span>
               </div>
             )}
           </div>
