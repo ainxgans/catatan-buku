@@ -1,32 +1,61 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { BookPlus, Search, X, BookOpen } from 'lucide-react';
+import { BookPlus, Search, X, BookOpen, ChevronDown } from 'lucide-react';
 import { db, type BookStatus } from '../db/db';
 import { BOOK_STATUS_LABELS } from '../utils/format';
 import { BookCard } from '../components/BookCard';
 import { BookFormModal } from '../components/BookFormModal';
 
-const STATUS_TABS: BookStatus[] = ['reading', 'tbr', 'finished', 'dnf'];
+type LibraryFilter = BookStatus | 'all';
+
+const PRIMARY_TABS: BookStatus[] = ['reading', 'finished'];
+const DROPDOWN_FILTERS: { value: LibraryFilter; label: string }[] = [
+  { value: 'all', label: 'Semua' },
+  { value: 'tbr', label: BOOK_STATUS_LABELS.tbr },
+  { value: 'dnf', label: BOOK_STATUS_LABELS.dnf },
+];
 
 export function LibraryPage() {
-  const [activeTab, setActiveTab] = useState<BookStatus>('reading');
+  const [activeTab, setActiveTab] = useState<LibraryFilter>('reading');
+  const [dropdownOpen, setDropdownOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [addModalOpen, setAddModalOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   const books = useLiveQuery(
     () => db.books.orderBy('updatedAt').reverse().toArray(),
     [],
   );
 
+  useEffect(() => {
+    if (!dropdownOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setDropdownOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setDropdownOpen(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [dropdownOpen]);
+
   const counts = useMemo(() => {
-    const map: Record<BookStatus, number> = {
+    const map: Record<LibraryFilter, number> = {
+      all: 0,
       reading: 0,
       tbr: 0,
       finished: 0,
       dnf: 0,
     };
     if (!books) return map;
+    map.all = books.length;
     for (const book of books) {
       map[book.status] += 1;
     }
@@ -37,7 +66,7 @@ export function LibraryPage() {
     if (!books) return undefined;
     const q = searchQuery.trim().toLowerCase();
     return books.filter((book) => {
-      if (book.status !== activeTab) return false;
+      if (activeTab !== 'all' && book.status !== activeTab) return false;
       if (!q) return true;
       return (
         book.title.toLowerCase().includes(q) ||
@@ -45,6 +74,8 @@ export function LibraryPage() {
       );
     });
   }, [books, activeTab, searchQuery]);
+
+  const activeDropdownOption = DROPDOWN_FILTERS.find((opt) => opt.value === activeTab);
 
   return (
     <div className="space-y-4 px-4 pt-4">
@@ -97,9 +128,9 @@ export function LibraryPage() {
       <div
         role="tablist"
         aria-label="Filter status buku"
-        className="flex gap-1.5 overflow-x-auto pb-1"
+        className="flex items-center gap-1.5"
       >
-        {STATUS_TABS.map((status) => {
+        {PRIMARY_TABS.map((status) => {
           const isActive = activeTab === status;
           return (
             <button
@@ -107,7 +138,10 @@ export function LibraryPage() {
               type="button"
               role="tab"
               aria-selected={isActive}
-              onClick={() => setActiveTab(status)}
+              onClick={() => {
+                setActiveTab(status);
+                setDropdownOpen(false);
+              }}
               className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition ${
                 isActive
                   ? 'bg-accent text-accent-ink shadow-xs'
@@ -125,6 +159,65 @@ export function LibraryPage() {
             </button>
           );
         })}
+
+        <div ref={dropdownRef} className="relative ml-auto">
+          <button
+            type="button"
+            aria-haspopup="menu"
+            aria-expanded={dropdownOpen}
+            onClick={() => setDropdownOpen((prev) => !prev)}
+            className={`inline-flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition ${
+              activeDropdownOption
+                ? 'bg-accent text-accent-ink shadow-xs'
+                : 'border border-line bg-card text-ink-secondary hover:bg-elevated'
+            }`}
+          >
+            <span>{activeDropdownOption ? activeDropdownOption.label : 'Lainnya'}</span>
+            {activeDropdownOption && (
+              <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] text-accent-ink tabular-nums">
+                {counts[activeDropdownOption.value]}
+              </span>
+            )}
+            <ChevronDown
+              className={`h-3.5 w-3.5 transition-transform ${
+                dropdownOpen ? 'rotate-180' : ''
+              }`}
+            />
+          </button>
+
+          {dropdownOpen && (
+            <div
+              role="menu"
+              className="absolute right-0 top-full z-20 mt-1.5 w-48 rounded-xl border border-line bg-card p-1 shadow-lg"
+            >
+              {DROPDOWN_FILTERS.map((opt) => {
+                const isSelected = activeTab === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={isSelected}
+                    onClick={() => {
+                      setActiveTab(opt.value);
+                      setDropdownOpen(false);
+                    }}
+                    className={`flex min-h-10 w-full items-center justify-between rounded-lg px-3 text-xs font-semibold transition ${
+                      isSelected
+                        ? 'bg-accent-soft text-accent'
+                        : 'text-ink-secondary hover:bg-elevated hover:text-ink'
+                    }`}
+                  >
+                    <span>{opt.label}</span>
+                    <span className="rounded-full bg-elevated px-1.5 py-0.5 text-[10px] text-ink-muted tabular-nums">
+                      {counts[opt.value]}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </div>
 
       {filteredBooks === undefined ? (
@@ -140,7 +233,9 @@ export function LibraryPage() {
           <p className="text-sm font-semibold text-ink">
             {searchQuery.trim()
               ? 'Tidak ada buku yang cocok'
-              : `Belum ada buku "${BOOK_STATUS_LABELS[activeTab]}"`}
+              : activeTab === 'all'
+                ? 'Belum ada buku di perpustakaan'
+                : `Belum ada buku "${BOOK_STATUS_LABELS[activeTab]}"`}
           </p>
           <p className="mt-1 text-xs text-ink-secondary">
             {searchQuery.trim()
@@ -169,7 +264,7 @@ export function LibraryPage() {
       <BookFormModal
         open={addModalOpen}
         onClose={() => setAddModalOpen(false)}
-        defaultStatus={activeTab}
+        defaultStatus={activeTab === 'all' ? 'reading' : activeTab}
       />
     </div>
   );
