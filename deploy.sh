@@ -13,7 +13,7 @@ if [ "${1:-}" = "--no-pull" ]; then
 fi
 
 # Cron tidak memuat .zshrc/.bashrc; pastikan Node/npm dari fnm ada di PATH.
-NODE_BIN="$(find /home/ubuntu/.fnm/node-versions -maxdepth 3 -type f -name node -path '*/installation/bin/node' 2>/dev/null | sort -V | tail -n1 || true)"
+NODE_BIN="$(find /home/ubuntu/.fnm/node-versions -maxdepth 4 -type f -name node -path '*/installation/bin/node' 2>/dev/null | sort -V | tail -n1 || true)"
 if [ -n "$NODE_BIN" ]; then
     export PATH="$(dirname "$NODE_BIN"):$PATH"
 fi
