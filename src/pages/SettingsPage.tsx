@@ -377,7 +377,7 @@ export function SettingsPage() {
             aria-label="Pilih buku untuk ekspor Markdown"
             value={mdBookId}
             onChange={(e) => setMdBookId(e.target.value)}
-            className="min-h-11 flex-1 rounded-xl border border-line bg-bg px-3 text-sm text-ink focus:border-accent focus:outline-none"
+            className="min-h-11 w-full min-w-0 flex-1 truncate rounded-xl border border-line bg-bg px-3 text-sm text-ink focus:border-accent focus:outline-none"
           >
             <option value="all">Semua Buku</option>
             {(books ?? []).map((b) => (
@@ -421,7 +421,7 @@ export function SettingsPage() {
             value={googleApiKey}
             onChange={(e) => setGoogleApiKey(e.target.value)}
             placeholder="AIza..."
-            className="min-h-11 flex-1 rounded-xl border border-line bg-bg px-3 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+            className="min-h-11 min-w-0 flex-1 rounded-xl border border-line bg-bg px-3 text-sm text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
           />
           <button
             type="button"
