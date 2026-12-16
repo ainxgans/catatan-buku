@@ -2,7 +2,13 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { recordReadingSession, type Book } from '../db/db';
 import { useToast } from '../context/ToastContext';
-import { formatDurationHuman } from '../utils/format';
+import {
+  formatDurationHuman,
+  formatPageDisplay,
+  parsePageInput,
+  sanitizePageInput,
+  sanitizePositiveIntInput,
+} from '../utils/format';
 import { Modal } from './Modal';
 
 interface EndSessionModalProps {
@@ -33,19 +39,18 @@ export function EndSessionModal({
 
   useEffect(() => {
     if (!open) return;
-    setEndPage(String(book.currentPage));
+    setEndPage(book.currentPageLabel ?? String(book.currentPage));
     setEndLine(book.currentLine !== undefined ? String(book.currentLine) : '');
     setEndSnippet('');
     setMarkFinished(book.currentPage >= book.totalPages);
     setError(null);
   }, [open, book]);
 
-  const parsedEndPage = Number.parseInt(endPage || '0', 10);
-
   function handleEndPageChange(value: string) {
-    setEndPage(value);
-    const num = Number.parseInt(value || '0', 10);
-    if (Number.isFinite(num) && num >= book.totalPages) {
+    const sanitized = sanitizePageInput(value);
+    setEndPage(sanitized);
+    const parsed = parsePageInput(sanitized, true);
+    if (parsed && !parsed.pageLabel && parsed.pageNumber >= book.totalPages) {
       setMarkFinished(true);
     }
   }
@@ -54,8 +59,9 @@ export function EndSessionModal({
     e.preventDefault();
     if (!book.id) return;
 
-    if (!Number.isFinite(parsedEndPage) || parsedEndPage < 0) {
-      setError('Halaman terakhir tidak valid.');
+    const parsed = parsePageInput(endPage, true);
+    if (!parsed) {
+      setError('Halaman terakhir harus berupa angka atau Romawi (mis. 42 atau xii).');
       return;
     }
 
@@ -67,11 +73,15 @@ export function EndSessionModal({
     setError(null);
 
     try {
-      const clampedPage = Math.min(parsedEndPage, book.totalPages);
+      const clampedPage = parsed.pageLabel
+        ? 0
+        : Math.min(parsed.pageNumber, book.totalPages);
       await recordReadingSession({
         bookId: book.id,
         startPage: book.currentPage,
+        startPageLabel: book.currentPageLabel,
         endPage: clampedPage,
+        endPageLabel: parsed.pageLabel,
         endLine:
           parsedLine !== undefined && Number.isFinite(parsedLine) && parsedLine > 0
             ? parsedLine
@@ -99,7 +109,7 @@ export function EndSessionModal({
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-ink-secondary">
             <span>Durasi: {formatDurationHuman(elapsedSeconds)}</span>
             <span>•</span>
-            <span>Mulai dari Hal. {book.currentPage}</span>
+            <span>Mulai dari Hal. {formatPageDisplay(book.currentPage, book.currentPageLabel)}</span>
           </div>
         </div>
 
@@ -119,14 +129,16 @@ export function EndSessionModal({
             </label>
             <input
               id="session-end-page"
-              type="number"
-              min={0}
-              max={book.totalPages}
+              type="text"
               required
               autoFocus
               value={endPage}
+              onFocus={(e) => {
+                if (e.currentTarget.value === '0') e.currentTarget.select();
+              }}
               onChange={(e) => handleEndPageChange(e.target.value)}
-              className="min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm font-semibold text-ink tabular-nums focus:border-accent focus:outline-none"
+              placeholder="0 atau iv"
+              className="min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm font-semibold text-ink tabular-nums placeholder:text-ink-muted focus:border-accent focus:outline-none"
             />
             <p className="mt-1 text-[11px] text-ink-muted">
               dari {book.totalPages} halaman
@@ -142,10 +154,10 @@ export function EndSessionModal({
             </label>
             <input
               id="session-end-line"
-              type="number"
-              min={1}
+              type="text"
+              inputMode="numeric"
               value={endLine}
-              onChange={(e) => setEndLine(e.target.value)}
+              onChange={(e) => setEndLine(sanitizePositiveIntInput(e.target.value))}
               placeholder="Mis. 12"
               className="min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink tabular-nums placeholder:text-ink-muted focus:border-accent focus:outline-none"
             />

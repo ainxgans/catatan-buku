@@ -13,7 +13,7 @@ import {
 import { db } from '../db/db';
 import { useTimerContext } from '../context/TimerContext';
 import { useWakeLock } from '../hooks/useWakeLock';
-import { formatClock } from '../utils/format';
+import { formatClock, formatPageDisplay } from '../utils/format';
 import { BookCover } from '../components/BookCover';
 import { EndSessionModal } from '../components/EndSessionModal';
 import { ConfirmModal } from '../components/ConfirmModal';
@@ -175,7 +175,8 @@ export function TimerPage() {
               <div className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-secondary">
                 <Bookmark className="h-3 w-3 shrink-0 text-accent" />
                 <span>
-                  Terakhir: Hal. {selectedBook.currentPage}
+                  Terakhir: Hal.{' '}
+                  {formatPageDisplay(selectedBook.currentPage, selectedBook.currentPageLabel)}
                   {selectedBook.currentLine ? ` • Baris ${selectedBook.currentLine}` : ''}
                 </span>
               </div>

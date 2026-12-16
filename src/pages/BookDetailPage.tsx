@@ -31,6 +31,7 @@ import {
   formatDateId,
   formatDateTimeId,
   formatDurationHuman,
+  formatPageDisplay,
 } from '../utils/format';
 import { BookCover } from '../components/BookCover';
 import { BookFormModal } from '../components/BookFormModal';
@@ -231,12 +232,15 @@ export function BookDetailPage() {
           </div>
         </div>
 
-        {(book.currentPage > 0 || book.currentLine || book.lastSnippet) && (
+        {(book.currentPage > 0 ||
+          Boolean(book.currentPageLabel) ||
+          book.currentLine ||
+          book.lastSnippet) && (
           <div className="rounded-xl bg-elevated p-3 text-xs">
             <div className="flex items-center gap-1.5 font-semibold text-ink">
               <Bookmark className="h-3.5 w-3.5 text-accent" />
               <span>
-                Posisi Terakhir: Hal. {book.currentPage}
+                Posisi Terakhir: Hal. {formatPageDisplay(book.currentPage, book.currentPageLabel)}
                 {book.currentLine ? ` • Baris ${book.currentLine}` : ''}
               </span>
             </div>
@@ -353,9 +357,9 @@ export function BookDetailPage() {
                       <article key={n.id} className="space-y-2 p-3.5">
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex flex-wrap items-center gap-2 text-[11px] text-ink-muted">
-                            {n.pageNumber && (
+                            {(n.pageLabel || n.pageNumber) && (
                               <span className="rounded-md bg-accent-soft px-2 py-0.5 font-semibold text-accent tabular-nums">
-                                Hal. {n.pageNumber}
+                                Hal. {n.pageLabel ?? n.pageNumber}
                               </span>
                             )}
                             <span>{formatDateId(n.createdAt)}</span>
@@ -425,9 +429,9 @@ export function BookDetailPage() {
                   </blockquote>
                   <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-2.5 text-xs text-ink-secondary">
                     <div className="flex flex-wrap items-center gap-2">
-                      {q.pageNumber && (
+                      {(q.pageLabel || q.pageNumber) && (
                         <span className="font-semibold text-accent tabular-nums">
-                          Hal. {q.pageNumber}
+                          Hal. {q.pageLabel ?? q.pageNumber}
                         </span>
                       )}
                       {q.chapter && <span>• {q.chapter}</span>}
@@ -490,7 +494,8 @@ export function BookDetailPage() {
                       </p>
                       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm font-semibold text-ink">
                         <span className="tabular-nums">
-                          Hal. {s.startPage} → {s.endPage}
+                          Hal. {formatPageDisplay(s.startPage, s.startPageLabel)} →{' '}
+                          {formatPageDisplay(s.endPage, s.endPageLabel)}
                         </span>
                         <span className="rounded-md bg-success-soft px-2 py-0.5 text-xs font-semibold text-success tabular-nums">
                           +{pagesDelta} hal
@@ -544,6 +549,7 @@ export function BookDetailPage() {
           note={noteModalState.note}
           existingChapters={existingChapters}
           defaultPage={book.currentPage}
+          defaultPageLabel={book.currentPageLabel}
         />
       )}
 

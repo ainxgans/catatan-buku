@@ -6,6 +6,7 @@ import {
   type NoteType,
 } from '../db/db';
 import { useToast } from '../context/ToastContext';
+import { parsePageInput, sanitizePageInput } from '../utils/format';
 import { Modal } from './Modal';
 
 interface NoteFormModalProps {
@@ -16,6 +17,7 @@ interface NoteFormModalProps {
   note?: BookNote | null;
   existingChapters: string[];
   defaultPage?: number;
+  defaultPageLabel?: string;
 }
 
 export function NoteFormModal({
@@ -26,6 +28,7 @@ export function NoteFormModal({
   note,
   existingChapters,
   defaultPage,
+  defaultPageLabel,
 }: NoteFormModalProps) {
   const isEdit = Boolean(note?.id);
   const { showToast } = useToast();
@@ -42,14 +45,19 @@ export function NoteFormModal({
     setError(null);
     if (note) {
       setChapter(note.chapter || 'Umum');
-      setPageNumber(note.pageNumber !== undefined ? String(note.pageNumber) : '');
+      setPageNumber(
+        note.pageLabel ??
+          (note.pageNumber !== undefined ? String(note.pageNumber) : ''),
+      );
       setContent(note.content);
     } else {
       setChapter(existingChapters[0] ?? 'Umum');
-      setPageNumber(defaultPage && defaultPage > 0 ? String(defaultPage) : '');
+      setPageNumber(
+        defaultPageLabel ?? (defaultPage && defaultPage > 0 ? String(defaultPage) : ''),
+      );
       setContent('');
     }
-  }, [open, note, existingChapters, defaultPage]);
+  }, [open, note, existingChapters, defaultPage, defaultPageLabel]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -59,9 +67,22 @@ export function NoteFormModal({
       return;
     }
 
-    const parsedPage = pageNumber.trim()
-      ? Number.parseInt(pageNumber, 10)
-      : undefined;
+    const trimmedPage = pageNumber.trim();
+    let parsedPageNumber: number | undefined;
+    let parsedPageLabel: string | undefined;
+
+    if (trimmedPage) {
+      const parsed = parsePageInput(trimmedPage, false);
+      if (!parsed) {
+        setError('Halaman harus berupa angka (>= 1) atau Romawi (mis. xii).');
+        return;
+      }
+      if (parsed.pageLabel) {
+        parsedPageLabel = parsed.pageLabel;
+      } else {
+        parsedPageNumber = parsed.pageNumber;
+      }
+    }
 
     setSaving(true);
     setError(null);
@@ -69,10 +90,8 @@ export function NoteFormModal({
     try {
       const payload = {
         chapter: chapter.trim() || 'Umum',
-        pageNumber:
-          parsedPage !== undefined && Number.isFinite(parsedPage) && parsedPage > 0
-            ? parsedPage
-            : undefined,
+        pageNumber: parsedPageNumber,
+        pageLabel: parsedPageLabel,
         content: trimmedContent,
       };
 
@@ -145,11 +164,10 @@ export function NoteFormModal({
             </label>
             <input
               id="note-page"
-              type="number"
-              min={1}
+              type="text"
               value={pageNumber}
-              onChange={(e) => setPageNumber(e.target.value)}
-              placeholder="Hal."
+              onChange={(e) => setPageNumber(sanitizePageInput(e.target.value))}
+              placeholder="Hal. / iv"
               className="min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink tabular-nums placeholder:text-ink-muted focus:border-accent focus:outline-none"
             />
           </div>

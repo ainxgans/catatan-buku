@@ -41,7 +41,8 @@ export function generateNotesMarkdown(
       for (const [chapter, list] of byChapter.entries()) {
         lines.push(`### ${chapter}`);
         for (const item of list) {
-          const pagePrefix = item.pageNumber ? `[Hal. ${item.pageNumber}] ` : '';
+          const pageVal = item.pageLabel ?? item.pageNumber;
+          const pagePrefix = pageVal ? `[Hal. ${pageVal}] ` : '';
           lines.push(`- ${pagePrefix}${item.content}`);
         }
         lines.push(``);
@@ -52,7 +53,8 @@ export function generateNotesMarkdown(
       lines.push(`### Kutipan`);
       for (const q of quotes) {
         const refParts: string[] = [];
-        if (q.pageNumber) refParts.push(`Hal. ${q.pageNumber}`);
+        const pageVal = q.pageLabel ?? q.pageNumber;
+        if (pageVal) refParts.push(`Hal. ${pageVal}`);
         if (q.chapter) refParts.push(q.chapter);
         const ref = refParts.length > 0 ? ` — ${refParts.join(', ')}` : '';
         lines.push(`> "${q.content}"${ref}`);

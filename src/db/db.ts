@@ -8,6 +8,7 @@ export interface Book {
   author: string;
   totalPages: number;
   currentPage: number;
+  currentPageLabel?: string;
   currentLine?: number;
   lastSnippet?: string;
   status: BookStatus;
@@ -20,7 +21,9 @@ export interface ReadingSession {
   id?: number;
   bookId: number;
   startPage: number;
+  startPageLabel?: string;
   endPage: number;
+  endPageLabel?: string;
   endLine?: number;
   endSnippet?: string;
   durationSeconds: number;
@@ -35,6 +38,7 @@ export interface BookNote {
   bookId: number;
   chapter: string;
   pageNumber?: number;
+  pageLabel?: string;
   type: NoteType;
   content: string;
   createdAt: number;
@@ -90,7 +94,9 @@ export async function deleteBookCascade(id: number): Promise<void> {
 export interface RecordSessionInput {
   bookId: number;
   startPage: number;
+  startPageLabel?: string;
   endPage: number;
+  endPageLabel?: string;
   endLine?: number;
   endSnippet?: string;
   durationSeconds: number;
@@ -103,7 +109,9 @@ export async function recordReadingSession(input: RecordSessionInput): Promise<n
   const {
     bookId,
     startPage,
+    startPageLabel,
     endPage,
+    endPageLabel,
     endLine,
     endSnippet,
     durationSeconds,
@@ -121,7 +129,9 @@ export async function recordReadingSession(input: RecordSessionInput): Promise<n
     const sessionId = await db.sessions.add({
       bookId,
       startPage,
+      startPageLabel,
       endPage,
+      endPageLabel,
       endLine,
       endSnippet,
       durationSeconds: Math.max(0, Math.round(durationSeconds)),
@@ -137,6 +147,7 @@ export async function recordReadingSession(input: RecordSessionInput): Promise<n
 
     await db.books.update(bookId, {
       currentPage: endPage,
+      currentPageLabel: endPageLabel,
       currentLine: endLine,
       lastSnippet: endSnippet,
       status: nextStatus,

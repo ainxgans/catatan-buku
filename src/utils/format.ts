@@ -111,3 +111,53 @@ export function getBookCoverPlaceholder(title: string): {
       : (words[0]?.slice(0, 2) ?? 'BK').toUpperCase();
   return { ...palette, initials };
 }
+
+const ROMAN_REGEX =
+  /^m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})$/i;
+
+export function isValidRomanNumeral(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  return ROMAN_REGEX.test(trimmed);
+}
+
+export function sanitizePositiveIntInput(raw: string): string {
+  return raw.replace(/\D/g, '').replace(/^0+/, '');
+}
+
+export function sanitizePageInput(raw: string): string {
+  const cleaned = raw.replace(/\s+/g, '');
+  return cleaned.replace(/^0+(?=[0-9ivxlcdm])/i, '');
+}
+
+export interface ParsedPageInput {
+  pageNumber: number;
+  pageLabel?: string;
+}
+
+export function parsePageInput(
+  raw: string,
+  allowZero = true,
+): ParsedPageInput | null {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return allowZero ? { pageNumber: 0, pageLabel: undefined } : null;
+  }
+
+  if (/^\d+$/.test(trimmed)) {
+    const num = Number.parseInt(trimmed, 10);
+    if (!Number.isFinite(num)) return null;
+    if (!allowZero && num < 1) return null;
+    return { pageNumber: num, pageLabel: undefined };
+  }
+
+  if (isValidRomanNumeral(trimmed)) {
+    return { pageNumber: 0, pageLabel: trimmed.toLowerCase() };
+  }
+
+  return null;
+}
+
+export function formatPageDisplay(pageNumber: number, pageLabel?: string): string {
+  return pageLabel || String(pageNumber);
+}

@@ -8,7 +8,12 @@ import {
 } from '../db/db';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useToast } from '../context/ToastContext';
-import { BOOK_STATUS_LABELS } from '../utils/format';
+import {
+  BOOK_STATUS_LABELS,
+  parsePageInput,
+  sanitizePageInput,
+  sanitizePositiveIntInput,
+} from '../utils/format';
 import { Modal } from './Modal';
 
 interface OpenLibraryDoc {
@@ -63,7 +68,7 @@ export function BookFormModal({
       setTitle(book.title);
       setAuthor(book.author);
       setTotalPages(String(book.totalPages));
-      setCurrentPage(String(book.currentPage));
+      setCurrentPage(book.currentPageLabel ?? String(book.currentPage));
       setCurrentLine(book.currentLine !== undefined ? String(book.currentLine) : '');
       setLastSnippet(book.lastSnippet ?? '');
       setStatus(book.status);
@@ -133,7 +138,7 @@ export function BookFormModal({
     const trimmedTitle = title.trim();
     const trimmedAuthor = author.trim();
     const parsedTotal = Number.parseInt(totalPages, 10);
-    const parsedCurrent = Number.parseInt(currentPage || '0', 10);
+    const parsedCurrent = parsePageInput(currentPage, true);
     const parsedLine = currentLine.trim()
       ? Number.parseInt(currentLine, 10)
       : undefined;
@@ -150,8 +155,8 @@ export function BookFormModal({
       setFormError('Total halaman minimal 1.');
       return;
     }
-    if (!Number.isFinite(parsedCurrent) || parsedCurrent < 0) {
-      setFormError('Halaman saat ini tidak valid.');
+    if (!parsedCurrent) {
+      setFormError('Halaman saat ini harus berupa angka atau Romawi (mis. 42 atau xii).');
       return;
     }
 
@@ -163,7 +168,10 @@ export function BookFormModal({
         title: trimmedTitle,
         author: trimmedAuthor,
         totalPages: parsedTotal,
-        currentPage: Math.min(parsedCurrent, parsedTotal),
+        currentPage: parsedCurrent.pageLabel
+          ? 0
+          : Math.min(parsedCurrent.pageNumber, parsedTotal),
+        currentPageLabel: parsedCurrent.pageLabel,
         currentLine:
           parsedLine !== undefined && Number.isFinite(parsedLine) && parsedLine > 0
             ? parsedLine
@@ -326,11 +334,11 @@ export function BookFormModal({
               </label>
               <input
                 id="book-total"
-                type="number"
-                min={1}
+                type="text"
+                inputMode="numeric"
                 required
                 value={totalPages}
-                onChange={(e) => setTotalPages(e.target.value)}
+                onChange={(e) => setTotalPages(sanitizePositiveIntInput(e.target.value))}
                 className="min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink tabular-nums focus:border-accent focus:outline-none"
               />
             </div>
@@ -340,11 +348,14 @@ export function BookFormModal({
               </label>
               <input
                 id="book-current"
-                type="number"
-                min={0}
+                type="text"
                 value={currentPage}
-                onChange={(e) => setCurrentPage(e.target.value)}
-                className="min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink tabular-nums focus:border-accent focus:outline-none"
+                onFocus={(e) => {
+                  if (e.currentTarget.value === '0') e.currentTarget.select();
+                }}
+                onChange={(e) => setCurrentPage(sanitizePageInput(e.target.value))}
+                placeholder="0 atau iv"
+                className="min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink tabular-nums placeholder:text-ink-muted focus:border-accent focus:outline-none"
               />
             </div>
           </div>
@@ -373,10 +384,10 @@ export function BookFormModal({
               </label>
               <input
                 id="book-line"
-                type="number"
-                min={1}
+                type="text"
+                inputMode="numeric"
                 value={currentLine}
-                onChange={(e) => setCurrentLine(e.target.value)}
+                onChange={(e) => setCurrentLine(sanitizePositiveIntInput(e.target.value))}
                 placeholder="Mis. 12"
                 className="min-h-11 w-full rounded-xl border border-line bg-bg px-3 text-sm text-ink tabular-nums placeholder:text-ink-muted focus:border-accent focus:outline-none"
               />
