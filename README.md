@@ -12,13 +12,14 @@ Aplikasi web **Progressive Web App (PWA)** offline-first untuk melacak progres m
 
 ## Tech Stack
 
-- **Frontend**: React 19, TypeScript, Vite
-- **Styling & Ikon**: Tailwind CSS v4, Lucide React
-- **Database Lokal**: Dexie.js & `dexie-react-hooks` (IndexedDB)
-- **PWA**: `vite-plugin-pwa` (Workbox `autoUpdate`)
-- **Routing**: React Router (`HashRouter`)
+- **Frontend**: React 19, TypeScript, Vite, Tailwind CSS v4, Lucide React
+- **Offline & Local DB**: `vite-plugin-pwa` (Workbox `autoUpdate`), Dexie.js (IndexedDB)
+- **Backend & Database**: Go 1.25 (`net/http`, `pgx/v5`), PostgreSQL 17, Google OAuth 2.0
+- **Container**: Docker Compose (binary Go di-build statis di host, dijalankan di `alpine:3.21`)
 
 ## Menjalankan Secara Lokal
+
+### 1. Frontend (PWA)
 
 ```bash
 npm install
@@ -30,7 +31,18 @@ npm run dev
 > CHOKIDAR_USEPOLLING=1 npm run dev
 > ```
 
-Untuk build produksi dan menguji PWA secara lokal:
+### 2. Backend Go + PostgreSQL (Opsional untuk Login Google & Cloud Sync)
+
+Salin `.env.example` menjadi `.env` lalu isi `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` (serta `ALLOWED_EMAILS` jika ingin membatasi akses hanya untuk email tertentu):
+
+```bash
+cp .env.example .env
+make up
+```
+
+Perintah `make up` akan mem-build binary statis Go di host (`backend/bin/catatan-buku-api`) lalu menjalankan container PostgreSQL + API Alpine.
+
+Untuk build produksi frontend dan preview PWA:
 
 ```bash
 npm run build

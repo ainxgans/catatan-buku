@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   Sun,
@@ -11,6 +12,10 @@ import {
   Wifi,
   WifiOff,
   KeyRound,
+  CloudUpload,
+  CloudDownload,
+  LogOut,
+  UserCheck,
 } from 'lucide-react';
 import { db } from '../db/db';
 import {
@@ -22,18 +27,32 @@ import {
 import { useTheme, type ThemePreference } from '../hooks/useTheme';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useToast } from '../context/ToastContext';
+import { useAuthSync } from '../context/AuthSyncContext';
 import { downloadMarkdown, generateNotesMarkdown } from '../utils/markdownExport';
 import {
   getGoogleBooksApiKey,
   setGoogleBooksApiKey,
 } from '../utils/bookSearch';
-import { toLocalDateKey } from '../utils/format';
+import { getGoogleLoginUrl } from '../utils/api';
+import { formatDateTimeId, toLocalDateKey } from '../utils/format';
 import { ConfirmModal } from '../components/ConfirmModal';
 
 export function SettingsPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const { preference, systemPrefersDark, setTheme } = useTheme();
   const isOnline = useOnlineStatus();
   const { showToast } = useToast();
+  const {
+    user,
+    authLoading,
+    backendAvailable,
+    syncing,
+    lastSyncedAt,
+    refreshAuth,
+    pushToCloud,
+    pullFromCloud,
+    logout,
+  } = useAuthSync();
 
   const books = useLiveQuery(() => db.books.toArray(), []);
   const sessions = useLiveQuery(() => db.sessions.toArray(), []);
@@ -43,6 +62,7 @@ export function SettingsPage() {
   const [pendingBackup, setPendingBackup] = useState<BackupPayload | null>(null);
   const [importMode, setImportMode] = useState<'replace' | 'merge'>('replace');
   const [importing, setImporting] = useState(false);
+  const [pullConfirmOpen, setPullConfirmOpen] = useState(false);
 
   const [mdBookId, setMdBookId] = useState<string>('all');
   const [storageInfo, setStorageInfo] = useState<string | null>(null);
@@ -50,6 +70,26 @@ export function SettingsPage() {
   const [hasSavedApiKey, setHasSavedApiKey] = useState<boolean>(
     () => Boolean(getGoogleBooksApiKey()),
   );
+
+  useEffect(() => {
+    const authStatus = searchParams.get('auth');
+    const authError = searchParams.get('auth_error');
+    if (!authStatus && !authError) return;
+
+    if (authStatus === 'ok') {
+      showToast('Berhasil masuk dengan Google');
+      void refreshAuth();
+    } else if (authError === 'not_allowed') {
+      showToast('Email ini tidak diizinkan mengakses aplikasi', 'error');
+    } else if (authError) {
+      showToast('Gagal masuk dengan Google. Coba lagi.', 'error');
+    }
+
+    const nextParams = new URLSearchParams(searchParams);
+    nextParams.delete('auth');
+    nextParams.delete('auth_error');
+    setSearchParams(nextParams, { replace: true });
+  }, [searchParams, setSearchParams, showToast, refreshAuth]);
 
   useEffect(() => {
     if (navigator.storage?.estimate) {
@@ -107,6 +147,19 @@ export function SettingsPage() {
     }
   }
 
+  function handlePullClick() {
+    if ((books?.length ?? 0) > 0) {
+      setPullConfirmOpen(true);
+    } else {
+      void pullFromCloud();
+    }
+  }
+
+  async function handleConfirmPull() {
+    setPullConfirmOpen(false);
+    await pullFromCloud();
+  }
+
   function handleSaveGoogleApiKey() {
     setGoogleBooksApiKey(googleApiKey);
     const saved = Boolean(googleApiKey.trim());
@@ -158,9 +211,102 @@ export function SettingsPage() {
       <header>
         <h1 className="text-xl font-bold tracking-tight text-ink">Pengaturan</h1>
         <p className="text-xs text-ink-secondary">
-          Tema tampilan, cadangan lokal, dan ekspor catatan
+          Akun cloud, tema tampilan, cadangan lokal, dan ekspor catatan
         </p>
       </header>
+
+      <section className="space-y-3 rounded-2xl border border-line bg-card p-4 shadow-2xs">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-ink">Akun &amp; Sinkronisasi Cloud</h2>
+          {user && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2.5 py-0.5 text-[11px] font-semibold text-success">
+              <UserCheck className="h-3 w-3" />
+              Terhubung
+            </span>
+          )}
+        </div>
+
+        {authLoading ? (
+          <div className="h-12 animate-pulse rounded-xl bg-elevated" />
+        ) : user ? (
+          <div className="space-y-3">
+            <div className="flex items-center gap-3 rounded-xl bg-elevated p-3">
+              {user.avatarUrl ? (
+                <img
+                  src={user.avatarUrl}
+                  alt={user.name}
+                  referrerPolicy="no-referrer"
+                  className="h-10 w-10 shrink-0 rounded-full border border-line object-cover"
+                />
+              ) : (
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-soft text-sm font-bold text-accent">
+                  {user.name.slice(0, 2).toUpperCase()}
+                </div>
+              )}
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-ink">{user.name}</p>
+                <p className="truncate text-xs text-ink-secondary">{user.email}</p>
+                {lastSyncedAt && (
+                  <p className="mt-0.5 text-[11px] text-ink-muted">
+                    Sync terakhir: {formatDateTimeId(lastSyncedAt)}
+                  </p>
+                )}
+              </div>
+              <button
+                type="button"
+                aria-label="Keluar"
+                onClick={() => void logout()}
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-card text-ink-secondary transition hover:bg-danger-soft hover:text-danger"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={!isOnline || syncing}
+                onClick={() => void pushToCloud()}
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-accent px-3 text-xs font-semibold text-accent-ink transition hover:bg-accent-hover disabled:opacity-50"
+              >
+                <CloudUpload className="h-4 w-4" />
+                <span>{syncing ? 'Menyinkronkan...' : 'Kirim ke Cloud'}</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={!isOnline || syncing}
+                onClick={handlePullClick}
+                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-line bg-elevated px-3 text-xs font-semibold text-ink transition hover:bg-muted disabled:opacity-50"
+              >
+                <CloudDownload className="h-4 w-4" />
+                <span>Ambil dari Cloud</span>
+              </button>
+            </div>
+          </div>
+        ) : !isOnline ? (
+          <p className="text-xs text-ink-secondary">
+            Mode offline — login Google dan sinkronisasi cloud tersedia saat online.
+          </p>
+        ) : !backendAvailable ? (
+          <p className="text-xs text-ink-secondary">
+            Backend belum aktif — data tetap tersimpan lokal di perangkat ini.
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            <p className="text-xs text-ink-secondary">
+              Masuk dengan Google untuk menyinkronkan buku, sesi baca, dan catatan ke
+              PostgreSQL antar perangkat.
+            </p>
+            <a
+              href={getGoogleLoginUrl()}
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-xs font-semibold text-accent-ink transition hover:bg-accent-hover"
+            >
+              <span>Masuk dengan Google</span>
+            </a>
+          </div>
+        )}
+      </section>
 
       <section className="space-y-3 rounded-2xl border border-line bg-card p-4 shadow-2xs">
         <h2 className="text-sm font-bold text-ink">Tampilan</h2>
@@ -335,6 +481,15 @@ export function SettingsPage() {
           </span>
         </div>
       </section>
+
+      <ConfirmModal
+        open={pullConfirmOpen}
+        onClose={() => setPullConfirmOpen(false)}
+        onConfirm={handleConfirmPull}
+        title="Ambil Data dari Cloud?"
+        message="Data lokal di perangkat ini akan diganti dengan data terbaru yang tersimpan di cloud."
+        confirmLabel="Ambil & Timpa Lokal"
+      />
 
       <ConfirmModal
         open={Boolean(pendingBackup)}
