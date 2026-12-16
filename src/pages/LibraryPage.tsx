@@ -52,7 +52,7 @@ export function LibraryPage() {
         <div>
           <h1 className="text-xl font-bold tracking-tight text-ink">Catatan Buku</h1>
           <p className="text-xs text-ink-secondary">
-            {books ? `${books.length} buku tersimpan lokal` : 'Memuat perpustakaan...'}
+            {books ? `${books.length} buku di perpustakaan` : 'Memuat perpustakaan...'}
           </p>
         </div>
 

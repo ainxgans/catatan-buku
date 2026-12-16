@@ -1,5 +1,10 @@
-import { db, type Book, type BookNote, type ReadingSession } from './db';
-import { toLocalDateKey } from '../utils/format';
+import {
+  db,
+  notifyLocalDataChanged,
+  type Book,
+  type BookNote,
+  type ReadingSession,
+} from './db';
 
 export interface BackupPayload {
   version: number;
@@ -10,33 +15,6 @@ export interface BackupPayload {
     sessions: ReadingSession[];
     notes: BookNote[];
   };
-}
-
-export async function exportBackupJson(): Promise<void> {
-  const [books, sessions, notes] = await Promise.all([
-    db.books.toArray(),
-    db.sessions.toArray(),
-    db.notes.toArray(),
-  ]);
-
-  const payload: BackupPayload = {
-    version: 1,
-    app: 'catatan-buku',
-    exportedAt: Date.now(),
-    data: { books, sessions, notes },
-  };
-
-  const blob = new Blob([JSON.stringify(payload, null, 2)], {
-    type: 'application/json',
-  });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = `reading-tracker-backup-${toLocalDateKey(Date.now())}.json`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
 }
 
 export function validateBackupFile(raw: unknown): BackupPayload {
@@ -101,6 +79,7 @@ export function validateBackupFile(raw: unknown): BackupPayload {
 export async function importBackupData(
   payload: BackupPayload,
   mode: 'replace' | 'merge',
+  options?: { skipNotify?: boolean },
 ): Promise<void> {
   const { books, sessions, notes } = payload.data;
 
@@ -113,7 +92,6 @@ export async function importBackupData(
       return;
     }
 
-    // Merge mode: insert books with new IDs and remap child bookId references
     const bookIdMap = new Map<number, number>();
     for (const book of books) {
       const oldId = book.id;
@@ -140,4 +118,8 @@ export async function importBackupData(
       }
     }
   });
+
+  if (!options?.skipNotify) {
+    notifyLocalDataChanged();
+  }
 }

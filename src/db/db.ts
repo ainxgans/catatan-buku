@@ -62,25 +62,43 @@ export class ReadingTrackerDB extends Dexie {
 
 export const db = new ReadingTrackerDB();
 
+export const DATA_CHANGED_EVENT = 'catatan-buku:data-changed';
+
+export function notifyLocalDataChanged(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(DATA_CHANGED_EVENT));
+  }
+}
+
+export async function clearAllLocalData(): Promise<void> {
+  await db.transaction('rw', db.books, db.sessions, db.notes, async () => {
+    await Promise.all([db.books.clear(), db.sessions.clear(), db.notes.clear()]);
+  });
+}
+
 export type NewBookInput = Omit<Book, 'id' | 'createdAt' | 'updatedAt'>;
 
 export async function createBook(data: NewBookInput): Promise<number> {
   const now = Date.now();
-  return db.books.add({
+  const id = await db.books.add({
     ...data,
     createdAt: now,
     updatedAt: now,
   });
+  notifyLocalDataChanged();
+  return id;
 }
 
 export async function updateBook(
   id: number,
   changes: Partial<Omit<Book, 'id' | 'createdAt'>>,
 ): Promise<number> {
-  return db.books.update(id, {
+  const count = await db.books.update(id, {
     ...changes,
     updatedAt: Date.now(),
   });
+  notifyLocalDataChanged();
+  return count;
 }
 
 export async function deleteBookCascade(id: number): Promise<void> {
@@ -89,6 +107,7 @@ export async function deleteBookCascade(id: number): Promise<void> {
     await db.notes.where('bookId').equals(id).delete();
     await db.books.delete(id);
   });
+  notifyLocalDataChanged();
 }
 
 export interface RecordSessionInput {
@@ -120,13 +139,13 @@ export async function recordReadingSession(input: RecordSessionInput): Promise<n
     markFinished,
   } = input;
 
-  return db.transaction('rw', db.books, db.sessions, async () => {
+  const sessionId = await db.transaction('rw', db.books, db.sessions, async () => {
     const book = await db.books.get(bookId);
     if (!book) {
       throw new Error('Buku tidak ditemukan');
     }
 
-    const sessionId = await db.sessions.add({
+    const insertedId = await db.sessions.add({
       bookId,
       startPage,
       startPageLabel,
@@ -154,37 +173,45 @@ export async function recordReadingSession(input: RecordSessionInput): Promise<n
       updatedAt: endedAt,
     });
 
-    return sessionId;
+    return insertedId;
   });
+  notifyLocalDataChanged();
+  return sessionId;
 }
 
 export async function deleteReadingSession(id: number): Promise<void> {
   await db.sessions.delete(id);
+  notifyLocalDataChanged();
 }
 
 export type NewBookNoteInput = Omit<BookNote, 'id' | 'createdAt' | 'updatedAt'>;
 
 export async function createBookNote(data: NewBookNoteInput): Promise<number> {
   const now = Date.now();
-  return db.notes.add({
+  const id = await db.notes.add({
     ...data,
     chapter: data.chapter.trim() || 'Umum',
     createdAt: now,
     updatedAt: now,
   });
+  notifyLocalDataChanged();
+  return id;
 }
 
 export async function updateBookNote(
   id: number,
   changes: Partial<Omit<BookNote, 'id' | 'bookId' | 'createdAt'>>,
 ): Promise<number> {
-  return db.notes.update(id, {
+  const count = await db.notes.update(id, {
     ...changes,
     ...(changes.chapter !== undefined ? { chapter: changes.chapter.trim() || 'Umum' } : {}),
     updatedAt: Date.now(),
   });
+  notifyLocalDataChanged();
+  return count;
 }
 
 export async function deleteBookNote(id: number): Promise<void> {
   await db.notes.delete(id);
+  notifyLocalDataChanged();
 }

@@ -3,10 +3,15 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from 'react';
-import { db } from '../db/db';
+import {
+  clearAllLocalData,
+  DATA_CHANGED_EVENT,
+  db,
+} from '../db/db';
 import { importBackupData } from '../db/backup';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useToast } from './ToastContext';
@@ -23,16 +28,18 @@ interface AuthSyncContextValue {
   authLoading: boolean;
   backendAvailable: boolean;
   syncing: boolean;
+  syncError: string | null;
+  pendingSync: boolean;
   lastSyncedAt: number | null;
   refreshAuth: () => Promise<AuthUser | null>;
-  pushToCloud: () => Promise<void>;
-  pullFromCloud: () => Promise<void>;
+  syncNow: () => Promise<void>;
   logout: () => Promise<void>;
 }
 
 const AuthSyncContext = createContext<AuthSyncContextValue | null>(null);
 
 const LAST_SYNCED_KEY = 'catatan-buku:last-synced-at';
+const SYNC_DIRTY_KEY = 'catatan-buku:sync-dirty';
 
 function readLastSyncedAt(): number | null {
   try {
@@ -57,6 +64,26 @@ function writeLastSyncedAt(ts: number | null): void {
   }
 }
 
+function readDirtyFlag(): boolean {
+  try {
+    return localStorage.getItem(SYNC_DIRTY_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeDirtyFlag(dirty: boolean): void {
+  try {
+    if (dirty) {
+      localStorage.setItem(SYNC_DIRTY_KEY, '1');
+    } else {
+      localStorage.removeItem(SYNC_DIRTY_KEY);
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export function AuthSyncProvider({ children }: { children: ReactNode }) {
   const isOnline = useOnlineStatus();
   const { showToast } = useToast();
@@ -65,7 +92,87 @@ export function AuthSyncProvider({ children }: { children: ReactNode }) {
   const [authLoading, setAuthLoading] = useState<boolean>(true);
   const [backendAvailable, setBackendAvailable] = useState<boolean>(false);
   const [syncing, setSyncing] = useState<boolean>(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [pendingSync, setPendingSync] = useState<boolean>(readDirtyFlag);
   const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(readLastSyncedAt);
+
+  const syncingRef = useRef(false);
+  const debounceTimerRef = useRef<number | null>(null);
+
+  const pushLocalToCloud = useCallback(async (): Promise<boolean> => {
+    if (syncingRef.current || !navigator.onLine) return false;
+    syncingRef.current = true;
+    setSyncing(true);
+    setSyncError(null);
+    try {
+      const [books, sessions, notes] = await Promise.all([
+        db.books.toArray(),
+        db.sessions.toArray(),
+        db.notes.toArray(),
+      ]);
+      const res = await pushCloudSync({ books, sessions, notes });
+      writeDirtyFlag(false);
+      setPendingSync(false);
+      setLastSyncedAt(res.lastSyncedAt);
+      writeLastSyncedAt(res.lastSyncedAt);
+      return true;
+    } catch (err) {
+      setSyncError(err instanceof Error ? err.message : 'Gagal sinkronisasi');
+      return false;
+    } finally {
+      syncingRef.current = false;
+      setSyncing(false);
+    }
+  }, []);
+
+  const reconcileWithCloud = useCallback(async (): Promise<void> => {
+    if (syncingRef.current || !navigator.onLine) return;
+
+    if (readDirtyFlag()) {
+      await pushLocalToCloud();
+      return;
+    }
+
+    syncingRef.current = true;
+    setSyncing(true);
+    setSyncError(null);
+    try {
+      const cloud = await pullCloudSync();
+      const localCount = await db.books.count();
+      const localTs = readLastSyncedAt();
+
+      if (cloud.lastSyncedAt !== null) {
+        if (
+          localCount === 0 ||
+          localTs === null ||
+          cloud.lastSyncedAt > localTs
+        ) {
+          await importBackupData(
+            {
+              version: 1,
+              app: 'catatan-buku',
+              exportedAt: Date.now(),
+              data: cloud.data,
+            },
+            'replace',
+            { skipNotify: true },
+          );
+          setLastSyncedAt(cloud.lastSyncedAt);
+          writeLastSyncedAt(cloud.lastSyncedAt);
+        }
+      } else if (localCount > 0 && cloud.data.books.length === 0) {
+        syncingRef.current = false;
+        setSyncing(false);
+        await pushLocalToCloud();
+        return;
+      }
+    } catch (err) {
+      setSyncError(err instanceof Error ? err.message : 'Gagal sinkronisasi');
+    } finally {
+      syncingRef.current = false;
+      setSyncing(false);
+    }
+  }, [pushLocalToCloud]);
 
   const refreshAuth = useCallback(async (): Promise<AuthUser | null> => {
     if (!navigator.onLine) {
@@ -86,62 +193,73 @@ export function AuthSyncProvider({ children }: { children: ReactNode }) {
     void refreshAuth();
   }, [refreshAuth, isOnline]);
 
-  const pushToCloud = useCallback(async () => {
-    if (!user || syncing) return;
-    setSyncing(true);
-    try {
-      const [books, sessions, notes] = await Promise.all([
-        db.books.toArray(),
-        db.sessions.toArray(),
-        db.notes.toArray(),
-      ]);
-      const res = await pushCloudSync({ books, sessions, notes });
-      setLastSyncedAt(res.lastSyncedAt);
-      writeLastSyncedAt(res.lastSyncedAt);
-      showToast('Data berhasil dikirim ke cloud');
-    } catch (err) {
-      showToast(
-        err instanceof Error ? err.message : 'Gagal mengirim ke cloud',
-        'error',
-      );
-    } finally {
-      setSyncing(false);
-    }
-  }, [user, syncing, showToast]);
+  // Auto-reconcile when authenticated and online, or when returning to tab
+  useEffect(() => {
+    if (!user || !isOnline) return;
+    void reconcileWithCloud();
 
-  const pullFromCloud = useCallback(async () => {
-    if (!user || syncing) return;
-    setSyncing(true);
-    try {
-      const res = await pullCloudSync();
-      await importBackupData(
-        {
-          version: 1,
-          app: 'catatan-buku',
-          exportedAt: Date.now(),
-          data: res.data,
-        },
-        'replace',
-      );
-      if (res.lastSyncedAt) {
-        setLastSyncedAt(res.lastSyncedAt);
-        writeLastSyncedAt(res.lastSyncedAt);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void reconcileWithCloud();
       }
-      showToast('Data berhasil diambil dari cloud');
-    } catch (err) {
-      showToast(
-        err instanceof Error ? err.message : 'Gagal mengambil dari cloud',
-        'error',
-      );
-    } finally {
-      setSyncing(false);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [user, isOnline, reconcileWithCloud]);
+
+  // Listen for local Dexie mutations and mark dirty
+  useEffect(() => {
+    const onDataChanged = () => {
+      writeDirtyFlag(true);
+      setPendingSync(true);
+    };
+    window.addEventListener(DATA_CHANGED_EVENT, onDataChanged);
+    return () => {
+      window.removeEventListener(DATA_CHANGED_EVENT, onDataChanged);
+    };
+  }, []);
+
+  // Debounced auto-push whenever dirty + online + authenticated
+  useEffect(() => {
+    if (!user || !isOnline || !pendingSync) return;
+
+    if (debounceTimerRef.current) {
+      window.clearTimeout(debounceTimerRef.current);
     }
-  }, [user, syncing, showToast]);
+    debounceTimerRef.current = window.setTimeout(() => {
+      void pushLocalToCloud();
+    }, 800);
+
+    return () => {
+      if (debounceTimerRef.current) {
+        window.clearTimeout(debounceTimerRef.current);
+      }
+    };
+  }, [user, isOnline, pendingSync, pushLocalToCloud]);
+
+  const syncNow = useCallback(async () => {
+    if (!user || !navigator.onLine) return;
+    if (readDirtyFlag()) {
+      const ok = await pushLocalToCloud();
+      if (ok) showToast('Data tersinkronisasi ke cloud');
+      else showToast('Gagal sinkronisasi ke cloud', 'error');
+    } else {
+      await reconcileWithCloud();
+      showToast('Data diperbarui dari cloud');
+    }
+  }, [user, pushLocalToCloud, reconcileWithCloud, showToast]);
 
   const logout = useCallback(async () => {
     try {
       await postLogout();
       setUser(null);
+      writeDirtyFlag(false);
+      setPendingSync(false);
+      writeLastSyncedAt(null);
+      setLastSyncedAt(null);
+      await clearAllLocalData();
       showToast('Berhasil keluar');
     } catch {
       showToast('Gagal keluar dari sesi', 'error');
@@ -155,10 +273,11 @@ export function AuthSyncProvider({ children }: { children: ReactNode }) {
         authLoading,
         backendAvailable,
         syncing,
+        syncError,
+        pendingSync,
         lastSyncedAt,
         refreshAuth,
-        pushToCloud,
-        pullFromCloud,
+        syncNow,
         logout,
       }}
     >

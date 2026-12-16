@@ -5,27 +5,24 @@ import {
   Sun,
   Moon,
   Monitor,
-  Download,
   Upload,
   FileText,
-  HardDrive,
-  Wifi,
-  WifiOff,
   KeyRound,
-  CloudUpload,
-  CloudDownload,
+  RefreshCw,
   LogOut,
   UserCheck,
+  Smartphone,
+  CheckCircle2,
 } from 'lucide-react';
 import { db } from '../db/db';
 import {
-  exportBackupJson,
   importBackupData,
   validateBackupFile,
   type BackupPayload,
 } from '../db/backup';
 import { useTheme, type ThemePreference } from '../hooks/useTheme';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { usePwaInstall } from '../hooks/usePwaInstall';
 import { useToast } from '../context/ToastContext';
 import { useAuthSync } from '../context/AuthSyncContext';
 import { downloadMarkdown, generateNotesMarkdown } from '../utils/markdownExport';
@@ -41,31 +38,30 @@ export function SettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { preference, systemPrefersDark, setTheme } = useTheme();
   const isOnline = useOnlineStatus();
+  const { canInstall, isInstalled, isIos, promptInstall } = usePwaInstall();
   const { showToast } = useToast();
   const {
     user,
     authLoading,
     backendAvailable,
     syncing,
+    syncError,
+    pendingSync,
     lastSyncedAt,
     refreshAuth,
-    pushToCloud,
-    pullFromCloud,
+    syncNow,
     logout,
   } = useAuthSync();
 
   const books = useLiveQuery(() => db.books.toArray(), []);
-  const sessions = useLiveQuery(() => db.sessions.toArray(), []);
   const notes = useLiveQuery(() => db.notes.toArray(), []);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [pendingBackup, setPendingBackup] = useState<BackupPayload | null>(null);
   const [importMode, setImportMode] = useState<'replace' | 'merge'>('replace');
   const [importing, setImporting] = useState(false);
-  const [pullConfirmOpen, setPullConfirmOpen] = useState(false);
 
   const [mdBookId, setMdBookId] = useState<string>('all');
-  const [storageInfo, setStorageInfo] = useState<string | null>(null);
   const [googleApiKey, setGoogleApiKey] = useState<string>(getGoogleBooksApiKey);
   const [hasSavedApiKey, setHasSavedApiKey] = useState<boolean>(
     () => Boolean(getGoogleBooksApiKey()),
@@ -91,29 +87,6 @@ export function SettingsPage() {
     setSearchParams(nextParams, { replace: true });
   }, [searchParams, setSearchParams, showToast, refreshAuth]);
 
-  useEffect(() => {
-    if (navigator.storage?.estimate) {
-      void navigator.storage
-        .estimate()
-        .then((est) => {
-          if (est.usage !== undefined) {
-            const kb = Math.max(1, Math.round(est.usage / 1024));
-            setStorageInfo(kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`);
-          }
-        })
-        .catch(() => {});
-    }
-  }, [books?.length, sessions?.length, notes?.length]);
-
-  async function handleExportJson() {
-    try {
-      await exportBackupJson();
-      showToast('Cadangan JSON diunduh');
-    } catch {
-      showToast('Gagal mengekspor cadangan', 'error');
-    }
-  }
-
   async function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = '';
@@ -138,26 +111,17 @@ export function SettingsPage() {
     setImporting(true);
     try {
       await importBackupData(pendingBackup, importMode);
-      showToast('Data cadangan berhasil dipulihkan');
       setPendingBackup(null);
+      if (user && isOnline) {
+        await syncNow();
+      } else {
+        showToast('Data berhasil diimpor');
+      }
     } catch {
       showToast('Gagal memulihkan data cadangan', 'error');
     } finally {
       setImporting(false);
     }
-  }
-
-  function handlePullClick() {
-    if ((books?.length ?? 0) > 0) {
-      setPullConfirmOpen(true);
-    } else {
-      void pullFromCloud();
-    }
-  }
-
-  async function handleConfirmPull() {
-    setPullConfirmOpen(false);
-    await pullFromCloud();
   }
 
   function handleSaveGoogleApiKey() {
@@ -206,12 +170,24 @@ export function SettingsPage() {
     { value: 'dark', label: 'Gelap', icon: Moon },
   ];
 
+  const syncStatusText = syncing
+    ? 'Menyinkronkan ke cloud...'
+    : !isOnline
+      ? 'Offline — perubahan akan otomatis dikirim saat online'
+      : syncError
+        ? syncError
+        : pendingSync
+          ? 'Menunggu sinkronisasi...'
+          : lastSyncedAt
+            ? `Sinkronisasi otomatis aktif • ${formatDateTimeId(lastSyncedAt)}`
+            : 'Sinkronisasi otomatis aktif';
+
   return (
     <div className="space-y-4 px-4 pt-4">
       <header>
         <h1 className="text-xl font-bold tracking-tight text-ink">Pengaturan</h1>
         <p className="text-xs text-ink-secondary">
-          Akun cloud, tema tampilan, cadangan lokal, dan ekspor catatan
+          Akun cloud, instalasi aplikasi, tampilan, dan ekspor catatan
         </p>
       </header>
 
@@ -229,7 +205,7 @@ export function SettingsPage() {
         {authLoading ? (
           <div className="h-12 animate-pulse rounded-xl bg-elevated" />
         ) : user ? (
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             <div className="flex items-center gap-3 rounded-xl bg-elevated p-3">
               {user.avatarUrl ? (
                 <img
@@ -246,12 +222,16 @@ export function SettingsPage() {
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold text-ink">{user.name}</p>
                 <p className="truncate text-xs text-ink-secondary">{user.email}</p>
-                {lastSyncedAt && (
-                  <p className="mt-0.5 text-[11px] text-ink-muted">
-                    Sync terakhir: {formatDateTimeId(lastSyncedAt)}
-                  </p>
-                )}
               </div>
+              <button
+                type="button"
+                aria-label="Sinkronkan sekarang"
+                disabled={!isOnline || syncing}
+                onClick={() => void syncNow()}
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-line bg-card text-ink-secondary transition hover:bg-muted hover:text-ink disabled:opacity-50"
+              >
+                <RefreshCw className={`h-4 w-4 ${syncing ? 'animate-spin' : ''}`} />
+              </button>
               <button
                 type="button"
                 aria-label="Keluar"
@@ -261,28 +241,13 @@ export function SettingsPage() {
                 <LogOut className="h-4 w-4" />
               </button>
             </div>
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                disabled={!isOnline || syncing}
-                onClick={() => void pushToCloud()}
-                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl bg-accent px-3 text-xs font-semibold text-accent-ink transition hover:bg-accent-hover disabled:opacity-50"
-              >
-                <CloudUpload className="h-4 w-4" />
-                <span>{syncing ? 'Menyinkronkan...' : 'Kirim ke Cloud'}</span>
-              </button>
-
-              <button
-                type="button"
-                disabled={!isOnline || syncing}
-                onClick={handlePullClick}
-                className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-line bg-elevated px-3 text-xs font-semibold text-ink transition hover:bg-muted disabled:opacity-50"
-              >
-                <CloudDownload className="h-4 w-4" />
-                <span>Ambil dari Cloud</span>
-              </button>
-            </div>
+            <p
+              className={`text-[11px] ${
+                syncError ? 'font-medium text-danger' : 'text-ink-muted'
+              }`}
+            >
+              {syncStatusText}
+            </p>
           </div>
         ) : !isOnline ? (
           <p className="text-xs text-ink-secondary">
@@ -290,13 +255,13 @@ export function SettingsPage() {
           </p>
         ) : !backendAvailable ? (
           <p className="text-xs text-ink-secondary">
-            Backend belum aktif — data tetap tersimpan lokal di perangkat ini.
+            Server sinkronisasi belum terjangkau saat ini.
           </p>
         ) : (
           <div className="space-y-2.5">
             <p className="text-xs text-ink-secondary">
-              Masuk dengan Google untuk menyinkronkan buku, sesi baca, dan catatan ke
-              PostgreSQL antar perangkat.
+              Masuk dengan Google agar seluruh buku, sesi baca, dan catatan otomatis
+              tersimpan di PostgreSQL dan sinkron antar perangkat.
             </p>
             <a
               href={getGoogleLoginUrl()}
@@ -305,6 +270,46 @@ export function SettingsPage() {
               <span>Masuk dengan Google</span>
             </a>
           </div>
+        )}
+      </section>
+
+      <section className="space-y-3 rounded-2xl border border-line bg-card p-4 shadow-2xs">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Smartphone className="h-4 w-4 text-accent" />
+            <h2 className="text-sm font-bold text-ink">Aplikasi (PWA)</h2>
+          </div>
+          {isInstalled && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2.5 py-0.5 text-[11px] font-semibold text-success">
+              <CheckCircle2 className="h-3 w-3" />
+              Terpasang
+            </span>
+          )}
+        </div>
+
+        {isInstalled ? (
+          <p className="text-xs text-ink-secondary">
+            Aplikasi sudah terpasang di perangkat ini dan siap dipakai offline.
+          </p>
+        ) : canInstall ? (
+          <button
+            type="button"
+            onClick={() => void promptInstall()}
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 text-xs font-semibold text-accent-ink transition hover:bg-accent-hover"
+          >
+            <Smartphone className="h-4 w-4" />
+            <span>Install Aplikasi</span>
+          </button>
+        ) : isIos ? (
+          <p className="text-xs text-ink-secondary">
+            Di Safari iOS: ketuk ikon <strong>Share</strong> lalu pilih{' '}
+            <strong>Add to Home Screen</strong>.
+          </p>
+        ) : (
+          <p className="text-xs text-ink-secondary">
+            Buka menu browser lalu pilih <strong>Install App</strong> /{' '}
+            <strong>Tambahkan ke Layar Utama</strong>.
+          </p>
         )}
       </section>
 
@@ -335,31 +340,20 @@ export function SettingsPage() {
 
       <section className="space-y-3 rounded-2xl border border-line bg-card p-4 shadow-2xs">
         <div>
-          <h2 className="text-sm font-bold text-ink">Cadangan Data (JSON)</h2>
+          <h2 className="text-sm font-bold text-ink">Impor Data (JSON — Sementara)</h2>
           <p className="text-xs text-ink-secondary">
-            Simpan seluruh buku, sesi baca, dan catatan ke file lokal.
+            Pulihkan data dari file JSON lama. Data otomatis disinkronkan ke akun cloud.
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={() => void handleExportJson()}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-accent px-3 text-xs font-semibold text-accent-ink transition hover:bg-accent-hover"
-          >
-            <Download className="h-4 w-4" />
-            <span>Ekspor JSON</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-line bg-elevated px-3 text-xs font-semibold text-ink transition hover:bg-muted"
-          >
-            <Upload className="h-4 w-4" />
-            <span>Impor JSON</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => fileInputRef.current?.click()}
+          className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-line bg-elevated px-3 text-xs font-semibold text-ink transition hover:bg-muted"
+        >
+          <Upload className="h-4 w-4" />
+          <span>Pilih File JSON</span>
+        </button>
 
         <input
           ref={fileInputRef}
@@ -415,7 +409,7 @@ export function SettingsPage() {
             <p className="mt-0.5 text-xs text-ink-secondary">
               Opsional: Google Books mewajibkan API key gratis (Google Cloud Console →
               Books API) untuk katalog buku Indonesia yang lebih lengkap. Tanpa key,
-              pencarian memakai Open Library. Disimpan lokal di perangkat ini.
+              pencarian memakai Open Library.
             </p>
           </div>
         </div>
@@ -448,60 +442,17 @@ export function SettingsPage() {
         </div>
       </section>
 
-      <section className="space-y-2.5 rounded-2xl border border-line bg-card p-4 shadow-2xs">
-        <div className="flex items-center justify-between">
-          <h2 className="text-sm font-bold text-ink">Status Penyimpanan Lokal</h2>
-          <span
-            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-              isOnline
-                ? 'bg-success-soft text-success'
-                : 'bg-warning-soft text-warning'
-            }`}
-          >
-            {isOnline ? (
-              <>
-                <Wifi className="h-3 w-3" />
-                Online
-              </>
-            ) : (
-              <>
-                <WifiOff className="h-3 w-3" />
-                Offline
-              </>
-            )}
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 text-xs text-ink-secondary">
-          <HardDrive className="h-4 w-4 text-accent" />
-          <span>
-            {books?.length ?? 0} buku • {sessions?.length ?? 0} sesi •{' '}
-            {notes?.length ?? 0} catatan/kutipan
-            {storageInfo ? ` (${storageInfo})` : ''}
-          </span>
-        </div>
-      </section>
-
-      <ConfirmModal
-        open={pullConfirmOpen}
-        onClose={() => setPullConfirmOpen(false)}
-        onConfirm={handleConfirmPull}
-        title="Ambil Data dari Cloud?"
-        message="Data lokal di perangkat ini akan diganti dengan data terbaru yang tersimpan di cloud."
-        confirmLabel="Ambil & Timpa Lokal"
-      />
-
       <ConfirmModal
         open={Boolean(pendingBackup)}
         onClose={() => setPendingBackup(null)}
         onConfirm={handleConfirmImport}
-        title="Pulihkan Cadangan?"
+        title="Impor Data JSON?"
         message={
           pendingBackup
             ? `File berisi ${pendingBackup.data.books.length} buku, ${pendingBackup.data.sessions.length} sesi, dan ${pendingBackup.data.notes.length} catatan.`
             : ''
         }
-        confirmLabel="Pulihkan"
+        confirmLabel="Impor"
         isLoading={importing}
       >
         <div className="space-y-2 rounded-xl border border-line bg-elevated p-3 text-xs">
