@@ -3,3 +3,7 @@ dist
 .DS_Store
 *.local
 *.tsbuildinfo
+
+# Auto-deploy state (local VPS only)
+deploy.log
+.last_deployed_commit
