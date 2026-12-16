@@ -11,6 +11,7 @@ import (
 
 	"catatan-buku/backend/internal/auth"
 	"catatan-buku/backend/internal/config"
+	"catatan-buku/backend/internal/covers"
 	"catatan-buku/backend/internal/db"
 	"catatan-buku/backend/internal/httpapi"
 	"catatan-buku/backend/internal/syncapi"
@@ -31,9 +32,14 @@ func main() {
 	}
 	defer pool.Close()
 
+	coverCache, err := covers.NewCache(cfg.CoverCacheDir)
+	if err != nil {
+		log.Fatalf("init cover cache: %v", err)
+	}
+
 	authSvc := auth.NewService(pool, cfg)
-	syncHandler := syncapi.NewHandler(pool)
-	router := httpapi.NewRouter(pool, cfg, authSvc, syncHandler)
+	syncHandler := syncapi.NewHandler(pool, coverCache)
+	router := httpapi.NewRouter(pool, cfg, authSvc, syncHandler, coverCache)
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,

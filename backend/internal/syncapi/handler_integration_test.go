@@ -29,7 +29,7 @@ func TestSyncRoundTripWithPostgres(t *testing.T) {
 
 	cfg := &config.Config{FrontendURL: "http://localhost:5173"}
 	authSvc := auth.NewService(pool, cfg)
-	handler := NewHandler(pool)
+	handler := NewHandler(pool, nil)
 
 	user, err := authSvc.UpsertGoogleUser(ctx, "test-sub-uat", "uat@example.com", "UAT User", "")
 	if err != nil {

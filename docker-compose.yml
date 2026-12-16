@@ -28,11 +28,13 @@ services:
       - "127.0.0.1:${API_HOST_PORT:-8080}:8080"
     volumes:
       - ./backend/bin/catatan-buku-api:/usr/local/bin/catatan-buku-api:ro
+      - covers_data:/data/covers
     env_file:
       - path: .env
         required: false
     environment:
       PORT: 8080
+      COVER_CACHE_DIR: /data/covers
       DATABASE_URL: postgres://${POSTGRES_USER:-catatan}:${POSTGRES_PASSWORD:-catatan_dev}@postgres:5432/${POSTGRES_DB:-catatan_buku}?sslmode=disable
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5173}
       GOOGLE_REDIRECT_URL: ${GOOGLE_REDIRECT_URL:-http://localhost:8080/api/auth/google/callback}
@@ -40,3 +42,4 @@ services:
 
 volumes:
   pgdata:
+  covers_data:

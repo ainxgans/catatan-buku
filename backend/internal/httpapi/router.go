@@ -8,6 +8,7 @@ import (
 
 	"catatan-buku/backend/internal/auth"
 	"catatan-buku/backend/internal/config"
+	"catatan-buku/backend/internal/covers"
 	"catatan-buku/backend/internal/syncapi"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -17,6 +18,7 @@ func NewRouter(
 	cfg *config.Config,
 	authSvc *auth.Service,
 	syncHandler *syncapi.Handler,
+	coverCache *covers.Cache,
 ) http.Handler {
 	mux := http.NewServeMux()
 
@@ -41,6 +43,9 @@ func NewRouter(
 
 	mux.Handle("GET /api/sync", authSvc.RequireAuth(http.HandlerFunc(syncHandler.HandleGetSync)))
 	mux.Handle("PUT /api/sync", authSvc.RequireAuth(http.HandlerFunc(syncHandler.HandlePutSync)))
+	if coverCache != nil {
+		mux.HandleFunc("GET /api/covers/{filename}", coverCache.HandleServe)
+	}
 
 	return withCORS(cfg, mux)
 }

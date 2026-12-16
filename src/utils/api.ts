@@ -81,7 +81,7 @@ export async function pullCloudSync(): Promise<CloudSyncResponse> {
 
 export async function pushCloudSync(
   data: CloudSyncPayload,
-): Promise<{ lastSyncedAt: number }> {
+): Promise<{ lastSyncedAt: number; coverUpdates?: Record<string, string> }> {
   const res = await fetch(`${API_BASE}/api/sync`, {
     method: 'PUT',
     credentials: 'include',
@@ -91,5 +91,8 @@ export async function pushCloudSync(
   if (!res.ok) {
     throw new Error('Gagal mengirim data ke cloud.');
   }
-  return (await res.json()) as { lastSyncedAt: number };
+  return (await res.json()) as {
+    lastSyncedAt: number;
+    coverUpdates?: Record<string, string>;
+  };
 }

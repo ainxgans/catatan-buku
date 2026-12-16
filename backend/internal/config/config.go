@@ -15,6 +15,7 @@ type Config struct {
 	FrontendURL        string
 	CookieSecure       bool
 	AllowedEmails      map[string]struct{}
+	CoverCacheDir      string
 }
 
 func Load() (*Config, error) {
@@ -46,6 +47,11 @@ func Load() (*Config, error) {
 		}
 	}
 
+	coverCacheDir := strings.TrimSpace(os.Getenv("COVER_CACHE_DIR"))
+	if coverCacheDir == "" {
+		coverCacheDir = "/data/covers"
+	}
+
 	return &Config{
 		Port:               port,
 		DatabaseURL:        dbURL,
@@ -55,6 +61,7 @@ func Load() (*Config, error) {
 		FrontendURL:        frontendURL,
 		CookieSecure:       strings.EqualFold(strings.TrimSpace(os.Getenv("COOKIE_SECURE")), "true"),
 		AllowedEmails:      allowed,
+		CoverCacheDir:      coverCacheDir,
 	}, nil
 }
 

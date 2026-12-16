@@ -111,6 +111,19 @@ export function AuthSyncProvider({ children }: { children: ReactNode }) {
         db.notes.toArray(),
       ]);
       const res = await pushCloudSync({ books, sessions, notes });
+      if (res.coverUpdates) {
+        const entries = Object.entries(res.coverUpdates);
+        if (entries.length > 0) {
+          await db.transaction('rw', db.books, async () => {
+            for (const [idStr, coverUrl] of entries) {
+              const id = Number(idStr);
+              if (Number.isFinite(id)) {
+                await db.books.update(id, { coverUrl });
+              }
+            }
+          });
+        }
+      }
       writeDirtyFlag(false);
       setPendingSync(false);
       setLastSyncedAt(res.lastSyncedAt);

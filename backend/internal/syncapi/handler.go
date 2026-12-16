@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"catatan-buku/backend/internal/auth"
+	"catatan-buku/backend/internal/covers"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -61,11 +63,15 @@ type SyncData struct {
 }
 
 type Handler struct {
-	pool *pgxpool.Pool
+	pool       *pgxpool.Pool
+	coverCache *covers.Cache
 }
 
-func NewHandler(pool *pgxpool.Pool) *Handler {
-	return &Handler{pool: pool}
+func NewHandler(pool *pgxpool.Pool, coverCache *covers.Cache) *Handler {
+	return &Handler{
+		pool:       pool,
+		coverCache: coverCache,
+	}
 }
 
 func (h *Handler) HandleGetSync(w http.ResponseWriter, r *http.Request) {
@@ -107,6 +113,21 @@ func (h *Handler) HandlePutSync(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	coverUpdates := make(map[string]string)
+	if h.coverCache != nil {
+		for i := range req.Data.Books {
+			b := &req.Data.Books[i]
+			if b.CoverURL == nil || *b.CoverURL == "" {
+				continue
+			}
+			cachedPath, changed := h.coverCache.EnsureCached(r.Context(), *b.CoverURL)
+			if changed && cachedPath != *b.CoverURL {
+				b.CoverURL = &cachedPath
+				coverUpdates[strconv.FormatInt(b.ID, 10)] = cachedPath
+			}
+		}
+	}
+
 	lastSyncedAt, err := h.SaveUserData(r.Context(), user.ID, req.Data)
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{
@@ -117,6 +138,7 @@ func (h *Handler) HandlePutSync(w http.ResponseWriter, r *http.Request) {
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"lastSyncedAt": lastSyncedAt,
+		"coverUpdates": coverUpdates,
 		"counts": map[string]int{
 			"books":    len(req.Data.Books),
 			"sessions": len(req.Data.Sessions),
