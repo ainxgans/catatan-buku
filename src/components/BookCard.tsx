@@ -1,13 +1,18 @@
 import { Link } from 'react-router-dom';
 import type { Book } from '../db/db';
-import { calculateProgressPercent, formatPageDisplay } from '../utils/format';
+import {
+  BOOK_STATUS_LABELS,
+  calculateProgressPercent,
+  formatPageDisplay,
+} from '../utils/format';
 import { BookCover } from './BookCover';
 
 interface BookCardProps {
   book: Book;
+  showStatus?: boolean;
 }
 
-export function BookCard({ book }: BookCardProps) {
+export function BookCard({ book, showStatus = false }: BookCardProps) {
   const percent = calculateProgressPercent(book.currentPage, book.totalPages);
   const hasPosition =
     book.currentPage > 0 ||
@@ -18,16 +23,21 @@ export function BookCard({ book }: BookCardProps) {
   return (
     <Link
       to={`/book/${book.id}`}
-      className="group -mx-2 flex gap-4 rounded-lg px-2 py-5 transition-colors duration-200 ease-out hover:bg-elevated/45"
+      className="group flex gap-4 border-b border-line py-5 transition-colors duration-200 ease-out hover:bg-elevated/40"
     >
       <BookCover title={book.title} coverUrl={book.coverUrl} size="md" />
 
       <div className="flex min-w-0 flex-1 flex-col justify-between gap-2.5">
         <div>
-          <h2 className="truncate font-serif text-[18px] font-medium leading-snug text-ink transition-colors duration-200 ease-out group-hover:text-accent">
+          <h2 className="truncate font-serif text-[20px] font-medium leading-snug text-ink transition-colors duration-200 ease-out group-hover:text-accent">
             {book.title}
           </h2>
-          <p className="truncate text-[15px] text-ink-secondary">{book.author}</p>
+          <p className="truncate text-[15px] text-ink-secondary">
+            {book.author}
+            {showStatus ? (
+              <span className="text-ink-muted"> · {BOOK_STATUS_LABELS[book.status]}</span>
+            ) : null}
+          </p>
         </div>
 
         <div className="space-y-1.5">
@@ -46,7 +56,7 @@ export function BookCard({ book }: BookCardProps) {
         </div>
 
         {hasPosition && (
-          <p className="truncate text-[13px] text-ink-muted">
+          <p className="truncate text-[13px] text-ink-muted tabular-nums">
             Hal. {formatPageDisplay(book.currentPage, book.currentPageLabel)}
             {book.currentLine ? ` · Baris ${book.currentLine}` : ''}
             {book.lastSnippet ? ` · “${book.lastSnippet}”` : ''}

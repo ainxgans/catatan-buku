@@ -1,9 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { BookPlus, Search, X, ChevronDown } from 'lucide-react';
+import { BookPlus, Search, X, ChevronDown, Play } from 'lucide-react';
 import { db, type BookStatus } from '../db/db';
-import { BOOK_STATUS_LABELS } from '../utils/format';
+import {
+  BOOK_STATUS_LABELS,
+  calculateProgressPercent,
+  formatPageDisplay,
+} from '../utils/format';
 import { BookCard } from '../components/BookCard';
+import { BookCover } from '../components/BookCover';
 import { BookFormModal } from '../components/BookFormModal';
 
 type LibraryFilter = BookStatus | 'all';
@@ -77,12 +83,40 @@ export function LibraryPage() {
 
   const activeDropdownOption = SECONDARY_TABS.find((opt) => opt.value === activeTab);
 
+  const showSpotlight =
+    activeTab === 'reading' &&
+    !searchQuery.trim() &&
+    filteredBooks !== undefined &&
+    filteredBooks.length > 0;
+
+  const spotlightBook = showSpotlight ? filteredBooks[0] : null;
+  const listBooks = showSpotlight ? filteredBooks.slice(1) : (filteredBooks ?? []);
+
+  const spotlightPercent = spotlightBook
+    ? calculateProgressPercent(spotlightBook.currentPage, spotlightBook.totalPages)
+    : 0;
+
+  const spotlightHasPosition = Boolean(
+    spotlightBook &&
+      (spotlightBook.currentPage > 0 ||
+        spotlightBook.currentPageLabel ||
+        spotlightBook.currentLine !== undefined ||
+        spotlightBook.lastSnippet),
+  );
+
   return (
     <div className="space-y-6">
-      <header className="flex items-center justify-between gap-2">
-        <h1 className="font-serif text-[1.75rem] font-medium leading-[1.08] tracking-[-0.03em] text-ink sm:text-[2rem]">
-          Perpustakaan
-        </h1>
+      <header className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="font-serif text-[clamp(2rem,4vw,2.625rem)] font-medium leading-[1.06] tracking-[-0.03em] text-ink">
+            Perpustakaan
+          </h1>
+          {books && books.length > 0 && (
+            <p className="mt-1 whitespace-nowrap text-[13px] text-ink-muted tabular-nums">
+              {counts.reading} dibaca · {counts.finished} selesai
+            </p>
+          )}
+        </div>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           <button
@@ -110,76 +144,88 @@ export function LibraryPage() {
 
       {searchOpen && (
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
           <input
             type="search"
             autoFocus
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Filter judul atau penulis..."
-            className="min-h-11 w-full rounded-lg border border-line bg-card pl-9 pr-3 text-[15px] text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+            className="min-h-11 w-full rounded-lg border border-line bg-card pl-10 pr-10 text-[15px] text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
           />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              aria-label="Hapus kata kunci"
+              className="absolute right-1.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-ink-muted transition-colors duration-150 ease-out hover:bg-elevated hover:text-ink"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
         </div>
       )}
 
-      <div
-        role="tablist"
-        aria-label="Filter status buku"
-        className="flex items-center gap-5 border-b border-line"
-      >
-        {PRIMARY_TABS.map((status) => {
-          const isActive = activeTab === status;
-          return (
-            <button
-              key={status}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => {
-                setActiveTab(status);
-                setDropdownOpen(false);
-              }}
-              className={`-mb-px inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 text-[15px] font-medium transition-colors duration-200 ease-out ${
-                isActive
-                  ? 'border-accent text-ink'
-                  : 'border-transparent text-ink-secondary hover:text-ink'
-              }`}
-            >
-              <span>{BOOK_STATUS_LABELS[status]}</span>
-              <span className="text-[13px] text-ink-muted tabular-nums">
-                {counts[status]}
-              </span>
-            </button>
-          );
-        })}
+      <div className="flex items-center justify-between border-b border-line">
+        <div
+          role="tablist"
+          aria-label="Filter status buku"
+          className="flex items-center gap-5 sm:gap-6"
+        >
+          {PRIMARY_TABS.map((status) => {
+            const isActive = activeTab === status;
+            return (
+              <button
+                key={status}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => {
+                  setActiveTab(status);
+                  setDropdownOpen(false);
+                }}
+                className={`-mb-px inline-flex min-h-11 shrink-0 items-center gap-1.5 border-b-2 text-[15px] font-medium transition-colors duration-200 ease-out ${
+                  isActive
+                    ? 'border-accent text-ink'
+                    : 'border-transparent text-ink-secondary hover:text-ink'
+                }`}
+              >
+                <span>{BOOK_STATUS_LABELS[status]}</span>
+                <span className="text-[13px] text-ink-muted tabular-nums">
+                  {counts[status]}
+                </span>
+              </button>
+            );
+          })}
 
-        {SECONDARY_TABS.map((opt) => {
-          const isActive = activeTab === opt.value;
-          return (
-            <button
-              key={opt.value}
-              type="button"
-              role="tab"
-              aria-selected={isActive}
-              onClick={() => {
-                setActiveTab(opt.value);
-                setDropdownOpen(false);
-              }}
-              className={`-mb-px hidden min-h-11 shrink-0 items-center gap-1.5 border-b-2 text-[15px] font-medium transition-colors duration-200 ease-out md:inline-flex ${
-                isActive
-                  ? 'border-accent text-ink'
-                  : 'border-transparent text-ink-secondary hover:text-ink'
-              }`}
-            >
-              <span>{opt.label}</span>
-              <span className="text-[13px] text-ink-muted tabular-nums">
-                {counts[opt.value]}
-              </span>
-            </button>
-          );
-        })}
+          {SECONDARY_TABS.map((opt) => {
+            const isActive = activeTab === opt.value;
+            return (
+              <button
+                key={opt.value}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => {
+                  setActiveTab(opt.value);
+                  setDropdownOpen(false);
+                }}
+                className={`-mb-px hidden min-h-11 shrink-0 items-center gap-1.5 border-b-2 text-[15px] font-medium transition-colors duration-200 ease-out md:inline-flex ${
+                  isActive
+                    ? 'border-accent text-ink'
+                    : 'border-transparent text-ink-secondary hover:text-ink'
+                }`}
+              >
+                <span>{opt.label}</span>
+                <span className="text-[13px] text-ink-muted tabular-nums">
+                  {counts[opt.value]}
+                </span>
+              </button>
+            );
+          })}
+        </div>
 
-        <div ref={dropdownRef} className="relative ml-auto md:hidden">
+        <div ref={dropdownRef} className="relative md:hidden">
           <button
             type="button"
             aria-haspopup="menu"
@@ -207,7 +253,7 @@ export function LibraryPage() {
           {dropdownOpen && (
             <div
               role="menu"
-              className="absolute right-0 top-full z-20 mt-1.5 w-48 rounded-lg border border-line bg-card p-1 shadow-lg"
+              className="absolute right-0 top-full z-20 mt-1.5 w-52 rounded-lg border border-line bg-card p-1 shadow-lg"
             >
               {SECONDARY_TABS.map((opt) => {
                 const isSelected = activeTab === opt.value;
@@ -221,7 +267,7 @@ export function LibraryPage() {
                       setActiveTab(opt.value);
                       setDropdownOpen(false);
                     }}
-                    className={`flex min-h-10 w-full items-center justify-between rounded-md px-3 text-[13px] font-medium transition-colors duration-150 ease-out ${
+                    className={`flex min-h-11 w-full items-center justify-between rounded-md px-3 text-[15px] font-medium transition-colors duration-150 ease-out ${
                       isSelected
                         ? 'bg-accent-soft text-accent'
                         : 'text-ink-secondary hover:bg-elevated hover:text-ink'
@@ -240,12 +286,34 @@ export function LibraryPage() {
       </div>
 
       {filteredBooks === undefined ? (
-        <div className="divide-y divide-line">
-          <div className="h-28 animate-pulse py-5" />
-          <div className="h-28 animate-pulse py-5" />
+        <div className="space-y-4">
+          <div className="h-44 animate-pulse rounded-xl bg-elevated" />
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div className="h-28 animate-pulse rounded-lg bg-elevated" />
+            <div className="h-28 animate-pulse rounded-lg bg-elevated" />
+          </div>
         </div>
       ) : filteredBooks.length === 0 ? (
         <div className="py-16 text-center">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            fill="none"
+            className="mx-auto mb-3 h-10 w-10 text-ink-muted/60"
+          >
+            <path
+              d="M3 5.5A2.5 2.5 0 0 1 5.5 3H11a1 1 0 0 1 1 1v16a2 2 0 0 0-2-2H5.5A2.5 2.5 0 0 1 3 15.5v-10Z"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+            />
+            <path
+              d="M21 5.5A2.5 2.5 0 0 0 18.5 3H13a1 1 0 0 0-1 1v16a2 2 0 0 1 2-2h4.5A2.5 2.5 0 0 0 21 15.5v-10Z"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinejoin="round"
+            />
+          </svg>
           <p className="text-[15px] font-medium text-ink">
             {searchQuery.trim()
               ? 'Tidak ada buku yang cocok'
@@ -270,10 +338,97 @@ export function LibraryPage() {
           )}
         </div>
       ) : (
-        <div className="divide-y divide-line">
-          {filteredBooks.map((book) => (
-            <BookCard key={book.id} book={book} />
-          ))}
+        <div className="space-y-6">
+          {spotlightBook && (
+            <section
+              aria-label="Bacaan utama saat ini"
+              className="rounded-xl border border-line bg-card p-5 sm:p-6"
+            >
+              <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:gap-6">
+                <Link
+                  to={`/book/${spotlightBook.id}`}
+                  className="shrink-0 self-start transition-opacity duration-200 ease-out hover:opacity-90"
+                >
+                  <BookCover
+                    title={spotlightBook.title}
+                    coverUrl={spotlightBook.coverUrl}
+                    size="lg"
+                  />
+                </Link>
+
+                <div className="flex min-w-0 flex-1 flex-col justify-between gap-4">
+                  <div className="space-y-1">
+                    <Link
+                      to={`/book/${spotlightBook.id}`}
+                      className="block font-serif text-[20px] font-medium leading-snug text-ink transition-colors duration-200 ease-out hover:text-accent"
+                    >
+                      {spotlightBook.title}
+                    </Link>
+                    <p className="text-[15px] text-ink-secondary">
+                      {spotlightBook.author}
+                    </p>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[13px] tabular-nums">
+                      <span className="text-ink-secondary">
+                        {spotlightBook.currentPage} / {spotlightBook.totalPages} halaman
+                      </span>
+                      <span className="font-medium text-ink">{spotlightPercent}%</span>
+                    </div>
+                    <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
+                      <div
+                        className="h-full rounded-full bg-accent transition-[width] duration-300 ease-out"
+                        style={{ width: `${spotlightPercent}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {spotlightHasPosition && (
+                    <div className="border-l-2 border-accent/60 pl-3 text-[13px] text-ink-secondary">
+                      <p className="tabular-nums">
+                        Hal.{' '}
+                        {formatPageDisplay(
+                          spotlightBook.currentPage,
+                          spotlightBook.currentPageLabel,
+                        )}
+                        {spotlightBook.currentLine
+                          ? ` · Baris ${spotlightBook.currentLine}`
+                          : ''}
+                      </p>
+                      {spotlightBook.lastSnippet && (
+                        <p className="mt-0.5 truncate italic text-ink-muted">
+                          “{spotlightBook.lastSnippet}”
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  <div>
+                    <Link
+                      to={`/timer?bookId=${spotlightBook.id}`}
+                      className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent px-5 text-[15px] font-medium text-accent-ink transition-colors duration-200 ease-out hover:bg-accent-hover sm:w-auto"
+                    >
+                      <Play className="h-4 w-4 fill-current" />
+                      <span>Lanjutkan baca</span>
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {listBooks.length > 0 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 md:gap-x-8">
+              {listBooks.map((book) => (
+                <BookCard
+                  key={book.id}
+                  book={book}
+                  showStatus={activeTab === 'all'}
+                />
+              ))}
+            </div>
+          )}
         </div>
       )}
 

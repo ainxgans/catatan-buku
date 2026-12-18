@@ -84,6 +84,11 @@ export function BookDetailPage() {
     [allNotes],
   );
 
+  const totalDurationSeconds = useMemo(
+    () => (sessions ?? []).reduce((sum, s) => sum + Math.max(0, s.durationSeconds), 0),
+    [sessions],
+  );
+
   const existingChapters = useMemo(() => {
     const set = new Set<string>();
     for (const item of allNotes ?? []) {
@@ -206,11 +211,12 @@ export function BookDetailPage() {
         </div>
       </div>
 
-      <section className="space-y-6 border-b border-line pb-8">
-        <div className="flex items-start gap-5">
-          <BookCover title={book.title} coverUrl={book.coverUrl} size="lg" />
-          <div className="min-w-0 flex-1 space-y-2">
-            <h1 className="font-serif text-[1.875rem] font-medium leading-[1.12] tracking-[-0.025em] text-ink sm:text-[2.25rem]">
+      <section className="flex flex-col gap-5 border-b border-line pb-8 sm:flex-row sm:items-start sm:gap-7">
+        <BookCover title={book.title} coverUrl={book.coverUrl} size="lg" />
+
+        <div className="min-w-0 flex-1 space-y-4">
+          <div className="space-y-1.5">
+            <h1 className="font-serif text-[clamp(1.75rem,4vw,2.5rem)] font-medium leading-[1.1] tracking-[-0.025em] text-ink">
               {book.title}
             </h1>
             <p className="text-[15px] text-ink-secondary">{book.author}</p>
@@ -219,35 +225,44 @@ export function BookDetailPage() {
               <span className="font-medium text-ink">{percent}%</span>
             </p>
           </div>
-        </div>
 
-        <div className="h-[2px] w-full overflow-hidden rounded-full bg-muted">
-          <div
-            className="h-full rounded-full bg-accent transition-[width] duration-300 ease-out"
-            style={{ width: `${percent}%` }}
-          />
-        </div>
+          <div className="h-1 w-full overflow-hidden rounded-full bg-muted">
+            <div
+              className="h-full rounded-full bg-accent transition-[width] duration-300 ease-out"
+              style={{ width: `${percent}%` }}
+            />
+          </div>
 
-        {hasLastPosition && (
-          <div className="border-l-2 border-accent pl-3.5 text-[13px] text-ink-secondary">
-            <p className="font-medium text-ink">
-              Posisi terakhir: Hal. {formatPageDisplay(book.currentPage, book.currentPageLabel)}
-              {book.currentLine ? ` · Baris ${book.currentLine}` : ''}
-            </p>
-            {book.lastSnippet && (
-              <p className="mt-0.5 italic text-ink-muted">“{book.lastSnippet}”</p>
+          {hasLastPosition && (
+            <div className="border-l-2 border-accent pl-3.5 text-[13px] text-ink-secondary">
+              <p className="font-medium text-ink tabular-nums">
+                Posisi terakhir: Hal.{' '}
+                {formatPageDisplay(book.currentPage, book.currentPageLabel)}
+                {book.currentLine ? ` · Baris ${book.currentLine}` : ''}
+              </p>
+              {book.lastSnippet && (
+                <p className="mt-0.5 font-serif italic text-ink-muted">
+                  “{book.lastSnippet}”
+                </p>
+              )}
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center gap-4 pt-1">
+            <Link
+              to={`/timer?bookId=${book.id}`}
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent px-5 text-[15px] font-medium text-accent-ink transition-colors duration-200 ease-out hover:bg-accent-hover sm:w-auto"
+            >
+              <Play className="h-4 w-4 fill-current" />
+              <span>{book.currentPage > 0 ? 'Lanjutkan baca' : 'Mulai baca'}</span>
+            </Link>
+
+            {sessions && sessions.length > 0 && (
+              <p className="text-[13px] text-ink-muted tabular-nums">
+                Total {formatDurationHuman(totalDurationSeconds)} · {sessions.length} sesi
+              </p>
             )}
           </div>
-        )}
-
-        <div>
-          <Link
-            to={`/timer?bookId=${book.id}`}
-            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent px-5 text-[15px] font-medium text-accent-ink transition-colors duration-200 ease-out hover:bg-accent-hover sm:w-auto"
-          >
-            <Play className="h-4 w-4 fill-current" />
-            <span>Mulai baca</span>
-          </Link>
         </div>
       </section>
 
@@ -286,7 +301,7 @@ export function BookDetailPage() {
 
       {activeTab === 'notes' && (
         <section className="space-y-6">
-          <div className="flex gap-2.5">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted" />
               <input
@@ -302,7 +317,7 @@ export function BookDetailPage() {
               onClick={() =>
                 setNoteModalState({ open: true, type: 'note', note: null })
               }
-              className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-lg bg-accent px-4 text-[15px] font-medium text-accent-ink transition-colors duration-200 ease-out hover:bg-accent-hover"
+              className="inline-flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-accent px-4 text-[15px] font-medium text-accent-ink transition-colors duration-200 ease-out hover:bg-accent-hover"
             >
               <Plus className="h-4 w-4" />
               <span>Tambah catatan</span>
@@ -319,10 +334,10 @@ export function BookDetailPage() {
             <div className="divide-y divide-line border-t border-line">
               {groupedNotes.map(([chapter, chapterNotes]) => (
                 <details key={chapter} open className="group">
-                  <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 py-3 text-[18px] font-medium text-ink">
+                  <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-2 py-3.5 font-serif text-[20px] font-medium text-ink [&::-webkit-details-marker]:hidden">
                     <span className="flex items-baseline gap-2.5">
                       <span>{chapter}</span>
-                      <span className="text-[13px] font-normal text-ink-muted tabular-nums">
+                      <span className="font-sans text-[13px] font-normal text-ink-muted tabular-nums">
                         {chapterNotes.length}
                       </span>
                     </span>
@@ -374,7 +389,10 @@ export function BookDetailPage() {
 
       {activeTab === 'quotes' && (
         <section className="space-y-4">
-          <div className="flex justify-end">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-[13px] text-ink-muted tabular-nums">
+              {quotes.length} kutipan tersimpan
+            </p>
             <button
               type="button"
               onClick={() =>
@@ -395,9 +413,11 @@ export function BookDetailPage() {
             <div className="divide-y divide-line border-t border-line">
               {quotes.map((q) => (
                 <article key={q.id} className="py-6">
-                  <blockquote className="max-w-[65ch] whitespace-pre-wrap font-serif text-[18px] italic leading-relaxed text-ink">
-                    “{q.content}”
-                  </blockquote>
+                  <div className="border-l-2 border-accent/55 pl-4 sm:pl-5">
+                    <blockquote className="max-w-[65ch] whitespace-pre-wrap font-serif text-[20px] italic leading-[1.6] text-ink">
+                      “{q.content}”
+                    </blockquote>
+                  </div>
                   <div className="mt-3 flex items-center justify-between gap-2 text-[13px] text-ink-secondary">
                     <div className="flex flex-wrap items-center gap-2 tabular-nums">
                       {(q.pageLabel || q.pageNumber) && (
@@ -526,9 +546,9 @@ export function BookDetailPage() {
         open={deleteBookOpen}
         onClose={() => setDeleteBookOpen(false)}
         onConfirm={handleDeleteBook}
-        title="Hapus Buku?"
+        title="Hapus buku?"
         message={`Buku "${book.title}" beserta semua catatan, kutipan, dan riwayat sesinya akan dihapus permanen.`}
-        confirmLabel="Hapus Buku"
+        confirmLabel="Hapus buku"
         destructive
       />
 
@@ -537,7 +557,7 @@ export function BookDetailPage() {
         onClose={() => setDeleteNoteTarget(null)}
         onConfirm={handleDeleteNoteConfirm}
         title={
-          deleteNoteTarget?.type === 'quote' ? 'Hapus Kutipan?' : 'Hapus Catatan?'
+          deleteNoteTarget?.type === 'quote' ? 'Hapus kutipan?' : 'Hapus catatan?'
         }
         message="Tindakan ini tidak dapat dibatalkan."
         confirmLabel="Hapus"
@@ -548,7 +568,7 @@ export function BookDetailPage() {
         open={Boolean(deleteSessionId)}
         onClose={() => setDeleteSessionId(null)}
         onConfirm={handleDeleteSessionConfirm}
-        title="Hapus Riwayat Sesi?"
+        title="Hapus riwayat sesi?"
         message="Sesi ini akan dihapus dari statistik dan riwayat buku."
         confirmLabel="Hapus"
         destructive

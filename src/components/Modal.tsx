@@ -88,14 +88,14 @@ export function Modal({
       {...({ closedby: 'any' } as Record<string, string>)}
       className={`m-auto mb-0 w-full ${maxWidthClass} rounded-t-xl border border-line bg-card p-0 text-ink shadow-2xl sm:mb-auto sm:rounded-xl`}
     >
-      <div className="flex max-h-[88dvh] flex-col">
+      <div className="flex max-h-[88dvh] flex-col pb-[env(safe-area-inset-bottom)] sm:pb-0">
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
-          <h2
+          <h1
             id={titleId}
-            className="font-serif text-[1.25rem] font-medium tracking-[-0.015em] text-ink"
+            className="font-serif text-[20px] font-medium tracking-[-0.015em] text-ink"
           >
             {title}
-          </h2>
+          </h1>
           <button
             type="button"
             onClick={() => dialogRef.current?.close()}

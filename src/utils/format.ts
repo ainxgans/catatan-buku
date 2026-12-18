@@ -1,8 +1,8 @@
 import type { BookStatus } from '../db/db';
 
 export const BOOK_STATUS_LABELS: Record<BookStatus, string> = {
-  reading: 'Sedang Dibaca',
-  tbr: 'Ingin Dibaca',
+  reading: 'Sedang dibaca',
+  tbr: 'Ingin dibaca',
   finished: 'Selesai',
   dnf: 'Berhenti',
 };
@@ -86,12 +86,12 @@ export function calculateProgressPercent(currentPage: number, totalPages: number
 }
 
 const COVER_PALETTES = [
-  { bg: '#1b4fd8', text: '#f8f9fa' },
-  { bg: '#1f5745', text: '#f8f9fa' },
-  { bg: '#6b2737', text: '#f8f9fa' },
-  { bg: '#2e3b4e', text: '#f8f9fa' },
-  { bg: '#433878', text: '#f8f9fa' },
-  { bg: '#2b303a', text: '#f8f9fa' },
+  { bg: '#14533c', text: '#f6f7f5' },
+  { bg: '#1e3a5f', text: '#f6f7f5' },
+  { bg: '#6b2737', text: '#f6f7f5' },
+  { bg: '#2d3a3a', text: '#f6f7f5' },
+  { bg: '#3c325c', text: '#f6f7f5' },
+  { bg: '#2b332e', text: '#f6f7f5' },
 ];
 
 export function getBookCoverPlaceholder(title: string): {

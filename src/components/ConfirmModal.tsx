@@ -47,7 +47,7 @@ export function ConfirmModal({
             disabled={isLoading}
             className={`min-h-11 rounded-lg px-4 py-2.5 text-[15px] font-medium transition-colors duration-200 ease-out disabled:opacity-50 ${
               destructive
-                ? 'bg-danger text-white hover:opacity-90'
+                ? 'bg-danger-solid text-white hover:opacity-90'
                 : 'bg-accent text-accent-ink hover:bg-accent-hover'
             }`}
           >

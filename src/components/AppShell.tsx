@@ -7,7 +7,7 @@ export function AppShell() {
     <div className="flex min-h-dvh flex-col bg-bg text-ink">
       <OfflineBanner />
       <TopNav />
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-6 pb-24 md:px-8 md:pt-10 md:pb-16">
+      <main className="mx-auto w-full max-w-4xl flex-1 px-4 pt-6 pb-24 md:px-8 md:pt-10 md:pb-16">
         <Outlet />
       </main>
       <BottomNav />

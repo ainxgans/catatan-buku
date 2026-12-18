@@ -1,11 +1,17 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Play, Pause, Square, RotateCcw } from 'lucide-react';
+import { Play, Pause, Square, RotateCcw, ChevronDown } from 'lucide-react';
 import { db } from '../db/db';
 import { useTimerContext } from '../context/TimerContext';
 import { useWakeLock } from '../hooks/useWakeLock';
-import { formatClock, formatPageDisplay } from '../utils/format';
+import {
+  calculateProgressPercent,
+  formatClock,
+  formatDurationHuman,
+  formatPageDisplay,
+  toLocalDateKey,
+} from '../utils/format';
 import { BookCover } from '../components/BookCover';
 import { EndSessionModal } from '../components/EndSessionModal';
 import { ConfirmModal } from '../components/ConfirmModal';
@@ -18,6 +24,7 @@ export function TimerPage() {
     () => db.books.orderBy('updatedAt').reverse().toArray(),
     [],
   );
+  const sessions = useLiveQuery(() => db.sessions.toArray(), []);
 
   const { timerState, elapsedSeconds, start, pause, resume, clear } =
     useTimerContext();
@@ -27,6 +34,18 @@ export function TimerPage() {
   const [endModalOpen, setEndModalOpen] = useState(false);
   const [wasRunningBeforeModal, setWasRunningBeforeModal] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+
+  const todaySeconds = useMemo(() => {
+    if (!sessions) return 0;
+    const todayKey = toLocalDateKey(Date.now());
+    let total = 0;
+    for (const s of sessions) {
+      if (toLocalDateKey(s.startedAt) === todayKey) {
+        total += Math.max(0, s.durationSeconds);
+      }
+    }
+    return total;
+  }, [sessions]);
 
   const selectedBook = useMemo(() => {
     if (!books || books.length === 0) return null;
@@ -54,6 +73,14 @@ export function TimerPage() {
   );
   const isRunning = Boolean(isTimerForSelected && timerState?.isRunning);
   const hasElapsed = Boolean(isTimerForSelected && elapsedSeconds > 0);
+
+  const startedTimeText = useMemo(() => {
+    if (!isTimerForSelected || !timerState?.sessionStartedAt) return null;
+    return new Intl.DateTimeFormat('id-ID', {
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(timerState.sessionStartedAt));
+  }, [isTimerForSelected, timerState?.sessionStartedAt]);
 
   function handleOpenEndModal() {
     if (!selectedBook) return;
@@ -90,8 +117,8 @@ export function TimerPage() {
     return (
       <div className="space-y-6">
         <div className="h-10 w-40 animate-pulse rounded-lg bg-elevated" />
-        <div className="h-24 animate-pulse rounded-lg bg-elevated" />
-        <div className="h-48 animate-pulse rounded-lg bg-elevated" />
+        <div className="h-24 animate-pulse rounded-xl bg-elevated" />
+        <div className="h-56 animate-pulse rounded-2xl bg-elevated" />
       </div>
     );
   }
@@ -99,7 +126,7 @@ export function TimerPage() {
   if (books.length === 0) {
     return (
       <div className="space-y-6">
-        <h1 className="font-serif text-[2rem] font-medium leading-[1.08] tracking-[-0.03em] text-ink">
+        <h1 className="font-serif text-[clamp(2rem,4vw,2.625rem)] font-medium leading-[1.06] tracking-[-0.03em] text-ink">
           Timer baca
         </h1>
         <div className="border-t border-line py-16 text-center">
@@ -118,15 +145,22 @@ export function TimerPage() {
     );
   }
 
+  const selectedPercent = selectedBook
+    ? calculateProgressPercent(selectedBook.currentPage, selectedBook.totalPages)
+    : 0;
+
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="font-serif text-[2rem] font-medium leading-[1.08] tracking-[-0.03em] text-ink">
+      <header className="flex flex-wrap items-baseline justify-between gap-2">
+        <h1 className="font-serif text-[clamp(2rem,4vw,2.625rem)] font-medium leading-[1.06] tracking-[-0.03em] text-ink">
           Timer baca
         </h1>
+        <p className="text-[13px] text-ink-muted tabular-nums">
+          Hari ini: {formatDurationHuman(todaySeconds)}
+        </p>
       </header>
 
-      <div className="border-y border-line py-4">
+      <div className="rounded-xl border border-line bg-card p-4">
         <div className="flex items-start gap-3.5">
           {selectedBook && (
             <BookCover
@@ -139,27 +173,67 @@ export function TimerPage() {
             <label htmlFor="timer-book-select" className="sr-only">
               Buku yang dibaca
             </label>
-            <select
-              id="timer-book-select"
-              value={selectedBook?.id ?? ''}
-              disabled={Boolean(timerState)}
-              onChange={(e) => setManualBookId(Number(e.target.value))}
-              className="min-h-11 w-full rounded-lg border border-line bg-card px-3 text-[15px] font-medium text-ink focus:border-accent focus:outline-none disabled:opacity-70"
-            >
-              {books.map((book) => (
-                <option key={book.id} value={book.id}>
-                  {book.title} ({book.currentPage}/{book.totalPages} hal)
-                </option>
-              ))}
-            </select>
+            <div className="relative">
+              <select
+                id="timer-book-select"
+                value={selectedBook?.id ?? ''}
+                disabled={Boolean(timerState)}
+                onChange={(e) => setManualBookId(Number(e.target.value))}
+                className="min-h-11 w-full appearance-none rounded-lg border border-line bg-bg pl-3 pr-9 text-[15px] font-medium text-ink focus:border-accent focus:outline-none disabled:opacity-70"
+              >
+                {books.map((book) => (
+                  <option key={book.id} value={book.id}>
+                    {book.title} ({book.currentPage}/{book.totalPages} hal)
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                aria-hidden="true"
+                className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-muted"
+              />
+            </div>
 
             {selectedBook && (
-              <p className="truncate text-[13px] text-ink-secondary tabular-nums">
-                Terakhir: Hal.{' '}
-                {formatPageDisplay(selectedBook.currentPage, selectedBook.currentPageLabel)}
-                {selectedBook.currentLine ? ` · Baris ${selectedBook.currentLine}` : ''}
-                {selectedBook.lastSnippet ? ` · “${selectedBook.lastSnippet}”` : ''}
-              </p>
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-[13px] text-ink-secondary tabular-nums">
+                  <span className="truncate">
+                    {selectedBook.author} · {selectedBook.currentPage}/
+                    {selectedBook.totalPages} hal
+                  </span>
+                  <span className="shrink-0 font-medium text-ink">
+                    {selectedPercent}%
+                  </span>
+                </div>
+                <div className="h-[2px] w-full overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-accent transition-[width] duration-300 ease-out"
+                    style={{ width: `${selectedPercent}%` }}
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-3 pt-0.5 text-[13px]">
+                  <p className="truncate text-ink-muted tabular-nums">
+                    Terakhir: Hal.{' '}
+                    {formatPageDisplay(
+                      selectedBook.currentPage,
+                      selectedBook.currentPageLabel,
+                    )}
+                    {selectedBook.currentLine
+                      ? ` · Baris ${selectedBook.currentLine}`
+                      : ''}
+                    {selectedBook.lastSnippet
+                      ? ` · “${selectedBook.lastSnippet}”`
+                      : ''}
+                  </p>
+                  {!timerState && (
+                    <Link
+                      to={`/book/${selectedBook.id}`}
+                      className="shrink-0 font-medium text-accent transition-colors duration-150 ease-out hover:text-accent-hover"
+                    >
+                      Detail buku
+                    </Link>
+                  )}
+                </div>
+              </div>
             )}
 
             {timerState && (
@@ -171,11 +245,19 @@ export function TimerPage() {
         </div>
       </div>
 
-      <section className="flex flex-col items-center py-12 text-center sm:py-16">
+      <section
+        className={`relative overflow-hidden rounded-2xl border bg-card px-6 py-12 text-center transition-colors duration-200 ease-out sm:py-16 ${
+          isRunning ? 'border-accent/45' : 'border-line'
+        }`}
+      >
+        {isRunning && (
+          <div aria-hidden="true" className="absolute inset-x-0 top-0 h-0.5 bg-accent" />
+        )}
+
         <p
           className={`text-[13px] font-medium ${
             isRunning
-              ? 'text-success'
+              ? 'text-accent'
               : hasElapsed
                 ? 'text-warning'
                 : 'text-ink-muted'
@@ -186,12 +268,18 @@ export function TimerPage() {
 
         <div
           data-testid="timer-clock"
-          className="mt-3 font-serif text-[clamp(3.5rem,13vw,5.5rem)] font-normal leading-none tracking-[-0.03em] text-ink tabular-nums"
+          className="mt-3 font-serif text-[clamp(3.75rem,14vw,6.25rem)] font-normal leading-none tracking-[-0.04em] text-ink tabular-nums"
         >
           {formatClock(isTimerForSelected ? elapsedSeconds : 0)}
         </div>
 
-        <div className="mt-10 flex w-full max-w-sm flex-col gap-3">
+        {startedTimeText && (
+          <p className="mt-3 text-[13px] text-ink-muted tabular-nums">
+            Dimulai pukul {startedTimeText}
+          </p>
+        )}
+
+        <div className="mx-auto mt-10 flex w-full max-w-sm flex-col gap-3">
           {!isTimerForSelected ? (
             <button
               type="button"
@@ -208,18 +296,18 @@ export function TimerPage() {
                   <button
                     type="button"
                     onClick={pause}
-                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg border border-line bg-card px-4 text-[15px] font-medium text-ink transition-colors duration-200 ease-out hover:bg-elevated"
+                    className="inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-line bg-bg px-3 text-[15px] font-medium text-ink transition-colors duration-200 ease-out hover:bg-elevated sm:px-4"
                   >
-                    <Pause className="h-4 w-4" />
+                    <Pause className="h-4 w-4 shrink-0" />
                     <span>Jeda</span>
                   </button>
                 ) : (
                   <button
                     type="button"
                     onClick={resume}
-                    className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-accent px-4 text-[15px] font-medium text-accent-ink transition-colors duration-200 ease-out hover:bg-accent-hover"
+                    className="inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-accent px-3 text-[15px] font-medium text-accent-ink transition-colors duration-200 ease-out hover:bg-accent-hover sm:px-4"
                   >
-                    <Play className="h-4 w-4 fill-current" />
+                    <Play className="h-4 w-4 shrink-0 fill-current" />
                     <span>Lanjutkan</span>
                   </button>
                 )}
@@ -227,9 +315,9 @@ export function TimerPage() {
                 <button
                   type="button"
                   onClick={handleOpenEndModal}
-                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-lg bg-success px-4 text-[15px] font-medium text-white transition-opacity duration-200 ease-out hover:opacity-90"
+                  className="inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-success-solid px-2.5 text-[15px] font-medium text-white transition-opacity duration-200 ease-out hover:opacity-90 sm:px-4"
                 >
-                  <Square className="h-4 w-4 fill-current" />
+                  <Square className="h-4 w-4 shrink-0 fill-current" />
                   <span>Selesai &amp; simpan</span>
                 </button>
               </div>
@@ -295,7 +383,7 @@ export function TimerPage() {
         open={resetConfirmOpen}
         onClose={() => setResetConfirmOpen(false)}
         onConfirm={handleResetConfirm}
-        title="Reset Timer?"
+        title="Reset timer?"
         message="Waktu baca yang sedang berjalan akan dihapus tanpa disimpan ke riwayat sesi."
         confirmLabel="Reset"
         destructive

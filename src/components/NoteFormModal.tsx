@@ -116,11 +116,11 @@ export function NoteFormModal({
 
   const title = isEdit
     ? type === 'quote'
-      ? 'Edit Kutipan'
-      : 'Edit Catatan'
+      ? 'Edit kutipan'
+      : 'Edit catatan'
     : type === 'quote'
-      ? 'Tambah Kutipan'
-      : 'Tambah Catatan';
+      ? 'Tambah kutipan'
+      : 'Tambah catatan';
 
   return (
     <Modal open={open} onClose={onClose} title={title}>
@@ -192,7 +192,9 @@ export function NoteFormModal({
                 ? 'Tulis kalimat berkesan dari buku ini...'
                 : 'Tulis ringkasan atau pemikiranmu...'
             }
-            className="w-full rounded-lg border border-line bg-bg px-3 py-2.5 text-[15px] leading-relaxed text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none"
+            className={`w-full rounded-lg border border-line bg-bg px-3 py-2.5 text-[15px] leading-relaxed text-ink placeholder:text-ink-muted focus:border-accent focus:outline-none ${
+              type === 'quote' ? 'font-serif italic' : ''
+            }`}
           />
         </div>
 

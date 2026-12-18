@@ -198,7 +198,7 @@ export function BookFormModal({
     <Modal
       open={open}
       onClose={onClose}
-      title={isEdit ? 'Edit Buku' : 'Tambah Buku'}
+      title={isEdit ? 'Edit buku' : 'Tambah buku'}
     >
       <div className="space-y-4">
         {!isEdit && (

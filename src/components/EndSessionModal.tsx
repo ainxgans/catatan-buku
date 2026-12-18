@@ -102,9 +102,9 @@ export function EndSessionModal({
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="Selesai & Simpan Sesi">
+    <Modal open={open} onClose={onClose} title="Selesai & simpan sesi">
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        <div className="border-b border-line pb-3 text-[13px]">
+        <div className="rounded-lg bg-elevated/60 px-3.5 py-2.5 text-[13px]">
           <p className="text-[15px] font-medium text-ink">{book.title}</p>
           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-ink-secondary tabular-nums">
             <span>Durasi {formatDurationHuman(elapsedSeconds)}</span>
