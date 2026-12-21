@@ -1,8 +1,30 @@
 import type { Book, BookNote } from '../db/db';
 import { getBookCoverPlaceholder } from './format';
 
-export type QuoteCardAspect = 'story' | 'feed';
-export type QuoteCardThemeId = 'forest' | 'paper' | 'midnight' | 'amber' | 'cover';
+export type QuoteCardAspect = 'story' | 'feed' | 'square';
+export type QuoteCardLayoutId = 'card' | 'editorial' | 'minimal' | 'poster';
+export type QuoteCardThemeId =
+  | 'forest'
+  | 'paper'
+  | 'midnight'
+  | 'amber'
+  | 'cover'
+  | 'marine'
+  | 'gallery'
+  | 'wine'
+  | 'sage'
+  | 'cobalt';
+export type QuoteCardFontId =
+  | 'newsreader'
+  | 'playfair'
+  | 'jakarta'
+  | 'space'
+  | 'typewriter';
+
+export interface QuoteCardLayoutOption {
+  id: QuoteCardLayoutId;
+  label: string;
+}
 
 export interface QuoteCardThemeOption {
   id: QuoteCardThemeId;
@@ -10,11 +32,27 @@ export interface QuoteCardThemeOption {
   swatch: string;
 }
 
+export interface QuoteCardFontOption {
+  id: QuoteCardFontId;
+  label: string;
+  cssFamily: string;
+  previewItalic?: boolean;
+  canvasFamily: string;
+  canvasStyle: string;
+  glyphStyle: string;
+  sizes: number[];
+  lineHeightRatio: number;
+  loadSpec: string;
+  glyphLoadSpec: string;
+}
+
 export interface QuoteCardRenderOptions {
   book: Pick<Book, 'title' | 'author' | 'coverUrl'>;
   quote: Pick<BookNote, 'content' | 'chapter' | 'pageNumber' | 'pageLabel'>;
   aspect: QuoteCardAspect;
+  layout?: QuoteCardLayoutId;
   theme: QuoteCardThemeId;
+  font?: QuoteCardFontId;
   showMeta: boolean;
   coverImage: HTMLImageElement | null;
 }
@@ -24,11 +62,14 @@ interface CardPalette {
   bgBottom: string;
   cardBg: string;
   cardBorder: string;
+  fullBleedTop: string;
+  fullBleedBottom: string;
   quoteText: string;
   titleText: string;
   metaText: string;
   accent: string;
   watermarkText: string;
+  isLight: boolean;
 }
 
 export const QUOTE_CARD_ASPECTS: Record<
@@ -37,7 +78,15 @@ export const QUOTE_CARD_ASPECTS: Record<
 > = {
   story: { width: 1080, height: 1920, label: 'Story 9:16' },
   feed: { width: 1080, height: 1350, label: 'Feed 4:5' },
+  square: { width: 1080, height: 1080, label: 'Persegi 1:1' },
 };
+
+export const QUOTE_CARD_LAYOUTS: QuoteCardLayoutOption[] = [
+  { id: 'card', label: 'Kartu' },
+  { id: 'editorial', label: 'Editorial' },
+  { id: 'minimal', label: 'Minimalis' },
+  { id: 'poster', label: 'Poster' },
+];
 
 export const QUOTE_CARD_THEMES: QuoteCardThemeOption[] = [
   { id: 'forest', label: 'Hutan', swatch: '#14533c' },
@@ -45,6 +94,75 @@ export const QUOTE_CARD_THEMES: QuoteCardThemeOption[] = [
   { id: 'midnight', label: 'Malam', swatch: '#151c19' },
   { id: 'amber', label: 'Senja', swatch: '#523021' },
   { id: 'cover', label: 'Sampul', swatch: '#2b332e' },
+  { id: 'marine', label: 'Samudra', swatch: '#102a43' },
+  { id: 'gallery', label: 'Galeri', swatch: '#f5f7fa' },
+  { id: 'wine', label: 'Burgundi', swatch: '#431522' },
+  { id: 'sage', label: 'Lumut', swatch: '#edf3ee' },
+  { id: 'cobalt', label: 'Kobalt', swatch: '#18358a' },
+];
+
+export const QUOTE_CARD_FONTS: QuoteCardFontOption[] = [
+  {
+    id: 'newsreader',
+    label: 'Buku',
+    cssFamily: '"Newsreader", Georgia, serif',
+    canvasFamily: '"Newsreader", Georgia, serif',
+    canvasStyle: '400',
+    glyphStyle: '600',
+    sizes: [56, 50, 44, 38, 33, 28],
+    lineHeightRatio: 1.44,
+    loadSpec: '400 44px "Newsreader"',
+    glyphLoadSpec: '600 72px "Newsreader"',
+  },
+  {
+    id: 'playfair',
+    label: 'Klasik',
+    cssFamily: '"Playfair Display", Georgia, serif',
+    previewItalic: true,
+    canvasFamily: '"Playfair Display", Georgia, serif',
+    canvasStyle: 'italic 500',
+    glyphStyle: '600',
+    sizes: [54, 48, 42, 36, 31, 27],
+    lineHeightRatio: 1.42,
+    loadSpec: 'italic 500 44px "Playfair Display"',
+    glyphLoadSpec: '600 72px "Playfair Display"',
+  },
+  {
+    id: 'jakarta',
+    label: 'Modern',
+    cssFamily: '"Plus Jakarta Sans", system-ui, sans-serif',
+    canvasFamily: '"Plus Jakarta Sans", system-ui, sans-serif',
+    canvasStyle: '500',
+    glyphStyle: '700',
+    sizes: [50, 44, 38, 34, 30, 26],
+    lineHeightRatio: 1.44,
+    loadSpec: '500 44px "Plus Jakarta Sans"',
+    glyphLoadSpec: '700 72px "Plus Jakarta Sans"',
+  },
+  {
+    id: 'space',
+    label: 'Poster',
+    cssFamily: '"Space Grotesk", system-ui, sans-serif',
+    canvasFamily: '"Space Grotesk", system-ui, sans-serif',
+    canvasStyle: '500',
+    glyphStyle: '700',
+    sizes: [52, 46, 40, 35, 30, 26],
+    lineHeightRatio: 1.38,
+    loadSpec: '500 44px "Space Grotesk"',
+    glyphLoadSpec: '700 72px "Space Grotesk"',
+  },
+  {
+    id: 'typewriter',
+    label: 'Ketik',
+    cssFamily: '"Courier Prime", monospace',
+    canvasFamily: '"Courier Prime", "Courier New", monospace',
+    canvasStyle: '400',
+    glyphStyle: '400',
+    sizes: [42, 38, 34, 30, 27, 24],
+    lineHeightRatio: 1.54,
+    loadSpec: '400 38px "Courier Prime"',
+    glyphLoadSpec: '400 64px "Courier Prime"',
+  },
 ];
 
 const STATIC_PALETTES: Record<Exclude<QuoteCardThemeId, 'cover'>, CardPalette> = {
@@ -53,46 +171,173 @@ const STATIC_PALETTES: Record<Exclude<QuoteCardThemeId, 'cover'>, CardPalette> =
     bgBottom: '#071e15',
     cardBg: '#14533c',
     cardBorder: 'rgba(255, 255, 255, 0.13)',
+    fullBleedTop: '#124a35',
+    fullBleedBottom: '#0a291d',
     quoteText: '#f6f7f5',
     titleText: '#ffffff',
     metaText: 'rgba(237, 242, 238, 0.74)',
     accent: '#5bc498',
     watermarkText: 'rgba(237, 242, 238, 0.58)',
+    isLight: false,
   },
   paper: {
     bgTop: '#e7e2d7',
     bgBottom: '#d9d2c3',
     cardBg: '#faf8f3',
     cardBorder: 'rgba(19, 25, 22, 0.09)',
+    fullBleedTop: '#faf7f0',
+    fullBleedBottom: '#efe9dc',
     quoteText: '#161b18',
     titleText: '#131916',
     metaText: '#5c6860',
     accent: '#14533c',
     watermarkText: 'rgba(19, 25, 22, 0.48)',
+    isLight: true,
   },
   midnight: {
     bgTop: '#090d0b',
     bgBottom: '#131b18',
     cardBg: '#151c19',
     cardBorder: 'rgba(255, 255, 255, 0.10)',
+    fullBleedTop: '#141a17',
+    fullBleedBottom: '#0b0f0d',
     quoteText: '#edf2ee',
     titleText: '#f5f8f6',
     metaText: '#8fa096',
     accent: '#5bc498',
     watermarkText: 'rgba(237, 242, 238, 0.50)',
+    isLight: false,
   },
   amber: {
     bgTop: '#3a2217',
     bgBottom: '#1e110b',
     cardBg: '#523021',
     cardBorder: 'rgba(255, 236, 216, 0.13)',
+    fullBleedTop: '#4a2b1d',
+    fullBleedBottom: '#26150d',
     quoteText: '#fcf6ee',
     titleText: '#fffaf4',
     metaText: 'rgba(252, 246, 238, 0.72)',
     accent: '#eab054',
     watermarkText: 'rgba(252, 246, 238, 0.55)',
+    isLight: false,
+  },
+  marine: {
+    bgTop: '#081828',
+    bgBottom: '#0d2137',
+    cardBg: '#102a43',
+    cardBorder: 'rgba(224, 238, 252, 0.12)',
+    fullBleedTop: '#0e243a',
+    fullBleedBottom: '#081624',
+    quoteText: '#f0f6fc',
+    titleText: '#ffffff',
+    metaText: 'rgba(224, 238, 252, 0.74)',
+    accent: '#7cc4fa',
+    watermarkText: 'rgba(224, 238, 252, 0.56)',
+    isLight: false,
+  },
+  gallery: {
+    bgTop: '#e4e8ee',
+    bgBottom: '#d7dde6',
+    cardBg: '#f5f7fa',
+    cardBorder: 'rgba(17, 22, 27, 0.10)',
+    fullBleedTop: '#f7f8fa',
+    fullBleedBottom: '#ebeff5',
+    quoteText: '#11161b',
+    titleText: '#0d1217',
+    metaText: '#52606d',
+    accent: '#1d4ed8',
+    watermarkText: 'rgba(17, 22, 27, 0.48)',
+    isLight: true,
+  },
+  wine: {
+    bgTop: '#2b0c15',
+    bgBottom: '#19070c',
+    cardBg: '#431522',
+    cardBorder: 'rgba(253, 240, 242, 0.13)',
+    fullBleedTop: '#3b111d',
+    fullBleedBottom: '#21080f',
+    quoteText: '#fdf6f7',
+    titleText: '#ffffff',
+    metaText: 'rgba(253, 240, 242, 0.74)',
+    accent: '#e8a3b2',
+    watermarkText: 'rgba(253, 240, 242, 0.56)',
+    isLight: false,
+  },
+  sage: {
+    bgTop: '#d7e3d9',
+    bgBottom: '#c8d8cb',
+    cardBg: '#edf3ee',
+    cardBorder: 'rgba(20, 38, 29, 0.10)',
+    fullBleedTop: '#eff5f0',
+    fullBleedBottom: '#e2ece4',
+    quoteText: '#14261d',
+    titleText: '#102018',
+    metaText: '#4d6357',
+    accent: '#1f6347',
+    watermarkText: 'rgba(20, 38, 29, 0.50)',
+    isLight: true,
+  },
+  cobalt: {
+    bgTop: '#102463',
+    bgBottom: '#0a1845',
+    cardBg: '#18358a',
+    cardBorder: 'rgba(235, 241, 255, 0.14)',
+    fullBleedTop: '#16307d',
+    fullBleedBottom: '#0d1e52',
+    quoteText: '#ffffff',
+    titleText: '#ffffff',
+    metaText: 'rgba(235, 241, 255, 0.76)',
+    accent: '#f6d860',
+    watermarkText: 'rgba(235, 241, 255, 0.58)',
+    isLight: false,
   },
 };
+
+let cachedGrainCanvas: HTMLCanvasElement | null = null;
+
+function getGrainCanvas(): HTMLCanvasElement | null {
+  if (typeof document === 'undefined') return null;
+  if (cachedGrainCanvas) return cachedGrainCanvas;
+
+  const grain = document.createElement('canvas');
+  grain.width = 128;
+  grain.height = 128;
+  const gCtx = grain.getContext('2d');
+  if (!gCtx) return null;
+
+  const imgData = gCtx.createImageData(128, 128);
+  const { data } = imgData;
+  let seed = 1337;
+  for (let i = 0; i < data.length; i += 4) {
+    seed = (seed * 16807) % 2147483647;
+    const v = seed & 255;
+    data[i] = v;
+    data[i + 1] = v;
+    data[i + 2] = v;
+    data[i + 3] = 255;
+  }
+  gCtx.putImageData(imgData, 0, 0);
+  cachedGrainCanvas = grain;
+  return grain;
+}
+
+function drawSubtleGrain(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+): void {
+  const grain = getGrainCanvas();
+  if (!grain) return;
+  const pattern = ctx.createPattern(grain, 'repeat');
+  if (!pattern) return;
+
+  ctx.save();
+  ctx.globalAlpha = 0.028;
+  ctx.fillStyle = pattern;
+  ctx.fillRect(0, 0, width, height);
+  ctx.restore();
+}
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -206,11 +451,14 @@ function buildAdaptiveCoverPalette(
     bgBottom: hslToHex(h, s, cardL - 15),
     cardBg: hslToHex(h, s, cardL),
     cardBorder: 'rgba(255, 255, 255, 0.13)',
+    fullBleedTop: hslToHex(h, s, cardL - 2),
+    fullBleedBottom: hslToHex(h, s, cardL - 12),
     quoteText: '#f6f7f5',
     titleText: '#ffffff',
     metaText: 'rgba(237, 242, 238, 0.74)',
     accent: hslToHex(h, Math.min(65, s + 15), 68),
     watermarkText: 'rgba(237, 242, 238, 0.56)',
+    isLight: false,
   };
 }
 
@@ -266,17 +514,24 @@ export async function loadCorsSafeCoverImage(
   });
 }
 
-async function ensureFontsReady(): Promise<void> {
+function getFontConfig(fontId: QuoteCardFontId): QuoteCardFontOption {
+  return QUOTE_CARD_FONTS.find((f) => f.id === fontId) ?? QUOTE_CARD_FONTS[0];
+}
+
+async function ensureFontsReady(fontId: QuoteCardFontId): Promise<void> {
   if (typeof document === 'undefined' || !document.fonts) return;
 
+  const fontCfg = getFontConfig(fontId);
   const timeout = new Promise<void>((resolve) => {
-    window.setTimeout(resolve, 1200);
+    window.setTimeout(resolve, 1500);
   });
 
   const loads = Promise.allSettled([
     document.fonts.ready,
-    document.fonts.load('500 44px "Newsreader"'),
+    document.fonts.load(fontCfg.loadSpec),
+    document.fonts.load(fontCfg.glyphLoadSpec),
     document.fonts.load('700 32px "Plus Jakarta Sans"'),
+    document.fonts.load('500 24px "Plus Jakarta Sans"'),
   ]).then(() => undefined);
 
   await Promise.race([loads, timeout]);
@@ -391,6 +646,56 @@ function wrapUpToMaxLines(
   return clamped;
 }
 
+function fitQuoteLines(
+  ctx: CanvasRenderingContext2D,
+  quoteContent: string,
+  maxWidth: number,
+  maxHeight: number,
+  fontCfg: QuoteCardFontOption,
+): { fontSize: number; lineHeight: number; lines: string[] } {
+  const sizes = fontCfg.sizes;
+  let chosenFontSize = sizes[sizes.length - 1];
+  let lines: string[] = [];
+
+  for (const size of sizes) {
+    ctx.font = `${fontCfg.canvasStyle} ${size}px ${fontCfg.canvasFamily}`;
+    const lineHeight = Math.round(size * fontCfg.lineHeightRatio);
+    const wrapped = wrapTextLines(ctx, quoteContent, maxWidth);
+    const totalH = wrapped.length * lineHeight;
+    if (totalH <= maxHeight) {
+      chosenFontSize = size;
+      lines = wrapped;
+      break;
+    }
+    if (size === sizes[sizes.length - 1]) {
+      chosenFontSize = size;
+      const maxLines = Math.max(1, Math.floor(maxHeight / lineHeight));
+      lines = wrapUpToMaxLines(ctx, quoteContent, maxWidth, maxLines);
+    }
+  }
+
+  return {
+    fontSize: chosenFontSize,
+    lineHeight: Math.round(chosenFontSize * fontCfg.lineHeightRatio),
+    lines,
+  };
+}
+
+function formatQuoteMeta(
+  quote: Pick<BookNote, 'chapter' | 'pageNumber' | 'pageLabel'>,
+  showMeta: boolean,
+): string | null {
+  if (!showMeta) return null;
+  const parts: string[] = [];
+  if (quote.pageLabel || quote.pageNumber) {
+    parts.push(`Hal. ${quote.pageLabel ?? quote.pageNumber}`);
+  }
+  if (quote.chapter && quote.chapter.trim()) {
+    parts.push(quote.chapter.trim());
+  }
+  return parts.length > 0 ? parts.join(' · ') : null;
+}
+
 function drawBookCoverThumb(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -399,18 +704,19 @@ function drawBookCoverThumb(
   height: number,
   bookTitle: string,
   coverImage: HTMLImageElement | null,
+  radius = 10,
 ): void {
   ctx.save();
   ctx.shadowColor = 'rgba(0, 0, 0, 0.28)';
   ctx.shadowBlur = 18;
   ctx.shadowOffsetY = 6;
-  drawRoundedRectPath(ctx, x, y, width, height, 10);
+  drawRoundedRectPath(ctx, x, y, width, height, radius);
   ctx.fillStyle = '#1c2622';
   ctx.fill();
   ctx.restore();
 
   ctx.save();
-  drawRoundedRectPath(ctx, x, y, width, height, 10);
+  drawRoundedRectPath(ctx, x, y, width, height, radius);
   ctx.clip();
 
   if (coverImage && coverImage.naturalWidth > 0 && coverImage.naturalHeight > 0) {
@@ -438,11 +744,12 @@ function drawBookCoverThumb(
 
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
     ctx.lineWidth = 1.5;
-    drawRoundedRectPath(ctx, x + 6, y + 6, width - 12, height - 12, 4);
+    drawRoundedRectPath(ctx, x + 5, y + 5, width - 10, height - 10, 4);
     ctx.stroke();
 
     ctx.fillStyle = placeholder.text;
-    ctx.font = '500 32px "Newsreader", Georgia, serif';
+    const initialsFontSize = Math.max(20, Math.round(width * 0.36));
+    ctx.font = `500 ${initialsFontSize}px "Newsreader", Georgia, serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(placeholder.initials, x + width / 2, y + height / 2 + 2);
@@ -457,7 +764,7 @@ function drawBookCoverThumb(
   ctx.restore();
 
   ctx.save();
-  drawRoundedRectPath(ctx, x, y, width, height, 10);
+  drawRoundedRectPath(ctx, x, y, width, height, radius);
   ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
   ctx.lineWidth = 1.5;
   ctx.stroke();
@@ -493,33 +800,99 @@ function drawMiniBookIcon(
   ctx.restore();
 }
 
-export async function renderQuoteCard(
-  canvas: HTMLCanvasElement,
-  options: QuoteCardRenderOptions,
-): Promise<void> {
-  await ensureFontsReady();
+function drawBrandWatermark(
+  ctx: CanvasRenderingContext2D,
+  rightX: number,
+  centerY: number,
+  color: string,
+  fontSize = 22,
+): number {
+  ctx.save();
+  ctx.font = `600 ${fontSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
+  ctx.fillStyle = color;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'middle';
+  const brandLabel = 'Catatan Buku';
+  const brandWidth = ctx.measureText(brandLabel).width;
+  ctx.fillText(brandLabel, rightX, centerY);
+  drawMiniBookIcon(
+    ctx,
+    rightX - brandWidth - fontSize - 8,
+    centerY - fontSize / 2,
+    fontSize,
+    color,
+  );
+  ctx.restore();
+  return brandWidth;
+}
 
-  const { book, quote, aspect, theme, showMeta, coverImage } = options;
-  const dims = QUOTE_CARD_ASPECTS[aspect];
-  const palette =
-    theme === 'cover'
-      ? buildAdaptiveCoverPalette(book.title, coverImage)
-      : STATIC_PALETTES[theme];
+function drawBlurredCoverBackdrop(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  coverImage: HTMLImageElement,
+): void {
+  const step1 = document.createElement('canvas');
+  step1.width = 24;
+  step1.height = 36;
+  const s1 = step1.getContext('2d');
 
-  canvas.width = dims.width;
-  canvas.height = dims.height;
+  const step2 = document.createElement('canvas');
+  step2.width = 72;
+  step2.height = 108;
+  const s2 = step2.getContext('2d');
 
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+  if (!s1 || !s2) return;
 
-  // Backdrop gradient
+  s1.imageSmoothingEnabled = true;
+  s1.imageSmoothingQuality = 'high';
+  s1.drawImage(coverImage, 0, 0, step1.width, step1.height);
+
+  s2.imageSmoothingEnabled = true;
+  s2.imageSmoothingQuality = 'high';
+  s2.drawImage(step1, 0, 0, step2.width, step2.height);
+
+  const imgRatio = coverImage.naturalWidth / coverImage.naturalHeight;
+  const targetRatio = width / height;
+  let drawW = width;
+  let drawH = height;
+  let drawX = 0;
+  let drawY = 0;
+
+  if (imgRatio > targetRatio) {
+    drawH = height;
+    drawW = height * imgRatio;
+    drawX = -(drawW - width) / 2;
+  } else {
+    drawW = width;
+    drawH = width / imgRatio;
+    drawY = -(drawH - height) / 2;
+  }
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(step2, drawX - 20, drawY - 20, drawW + 40, drawH + 40);
+  ctx.restore();
+}
+
+function renderCardLayout(
+  ctx: CanvasRenderingContext2D,
+  dims: { width: number; height: number },
+  aspect: QuoteCardAspect,
+  palette: CardPalette,
+  fontCfg: QuoteCardFontOption,
+  book: QuoteCardRenderOptions['book'],
+  quote: QuoteCardRenderOptions['quote'],
+  showMeta: boolean,
+  coverImage: HTMLImageElement | null,
+): void {
   const bgGrad = ctx.createLinearGradient(0, 0, 0, dims.height);
   bgGrad.addColorStop(0, palette.bgTop);
   bgGrad.addColorStop(1, palette.bgBottom);
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, dims.width, dims.height);
 
-  // Subtle centered radial glow
   const glow = ctx.createRadialGradient(
     dims.width / 2,
     dims.height * 0.45,
@@ -533,20 +906,20 @@ export async function renderQuoteCard(
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, dims.width, dims.height);
 
-  // Card geometry
   const isStory = aspect === 'story';
+  const isSquare = aspect === 'square';
   const cardWidth = isStory ? 880 : 900;
-  const minCardHeight = isStory ? 620 : 560;
-  const maxCardHeight = isStory ? 1320 : 1090;
+  const minCardHeight = isStory ? 620 : isSquare ? 520 : 560;
+  const maxCardHeight = isStory ? 1320 : isSquare ? 880 : 1090;
   const padX = 64;
-  const padY = 58;
+  const padY = isSquare ? 50 : 58;
   const contentWidth = cardWidth - padX * 2;
 
   const coverW = 86;
   const coverH = 126;
   const headerHeight = 128;
-  const headerToQuoteGap = 54;
-  const quoteToFooterGap = 50;
+  const headerToQuoteGap = isSquare ? 42 : 54;
+  const quoteToFooterGap = isSquare ? 40 : 50;
   const footerHeight = 52;
   const quoteGlyphHeight = 44;
 
@@ -559,31 +932,14 @@ export async function renderQuoteCard(
     quoteToFooterGap -
     footerHeight;
 
-  // Auto-size quote typography
-  const quoteContent = quote.content.trim();
-  const fontSizes = [56, 50, 44, 38, 33, 28];
-  let chosenFontSize = fontSizes[fontSizes.length - 1];
-  let quoteLines: string[] = [];
-
-  for (const size of fontSizes) {
-    ctx.font = `400 ${size}px "Newsreader", Georgia, serif`;
-    const lineHeight = Math.round(size * 1.44);
-    const wrapped = wrapTextLines(ctx, quoteContent, contentWidth);
-    const totalH = wrapped.length * lineHeight;
-    if (totalH <= maxQuoteHeight) {
-      chosenFontSize = size;
-      quoteLines = wrapped;
-      break;
-    }
-    if (size === fontSizes[fontSizes.length - 1]) {
-      chosenFontSize = size;
-      const maxLines = Math.max(1, Math.floor(maxQuoteHeight / lineHeight));
-      quoteLines = wrapUpToMaxLines(ctx, quoteContent, contentWidth, maxLines);
-    }
-  }
-
-  const quoteLineHeight = Math.round(chosenFontSize * 1.44);
-  const quoteBlockHeight = quoteLines.length * quoteLineHeight;
+  const fitted = fitQuoteLines(
+    ctx,
+    quote.content.trim(),
+    contentWidth,
+    maxQuoteHeight,
+    fontCfg,
+  );
+  const quoteBlockHeight = fitted.lines.length * fitted.lineHeight;
 
   const naturalCardHeight =
     padY * 2 +
@@ -608,6 +964,8 @@ export async function renderQuoteCard(
   ctx.fill();
   ctx.restore();
 
+  drawSubtleGrain(ctx, dims.width, dims.height);
+
   ctx.save();
   drawRoundedRectPath(ctx, cardX, cardY, cardWidth, cardHeight, 38);
   ctx.strokeStyle = palette.cardBorder;
@@ -615,7 +973,6 @@ export async function renderQuoteCard(
   ctx.stroke();
   ctx.restore();
 
-  // Header: Cover + Book Title & Author
   const innerX = cardX + padX;
   const headerY = cardY + padY;
 
@@ -650,10 +1007,13 @@ export async function renderQuoteCard(
 
   ctx.font = '500 24px "Plus Jakarta Sans", system-ui, sans-serif';
   ctx.fillStyle = palette.metaText;
-  const authorLine = truncateLine(ctx, book.author || 'Penulis tidak diketahui', titleMaxW);
+  const authorLine = truncateLine(
+    ctx,
+    book.author || 'Penulis tidak diketahui',
+    titleMaxW,
+  );
   ctx.fillText(authorLine, titleX, metaCursorY + titleAuthorGap);
 
-  // Center quote vertically in available middle space
   const middleTop = headerY + headerHeight + headerToQuoteGap;
   const footerY = cardY + cardHeight - padY - footerHeight;
   const middleBottom = footerY - quoteToFooterGap;
@@ -663,31 +1023,28 @@ export async function renderQuoteCard(
     Math.round(middleTop + (middleBottom - middleTop - totalQuoteVisualH) / 2),
   );
 
-  // Editorial opening quote mark accent
   ctx.save();
   ctx.fillStyle = palette.accent;
-  ctx.font = '600 72px "Newsreader", Georgia, serif';
+  ctx.font = `${fontCfg.glyphStyle} 72px ${fontCfg.canvasFamily}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   ctx.fillText('“', innerX - 4, quoteStartY - 16);
   ctx.restore();
 
-  // Quote body
   ctx.save();
   ctx.fillStyle = palette.quoteText;
-  ctx.font = `400 ${chosenFontSize}px "Newsreader", Georgia, serif`;
+  ctx.font = `${fontCfg.canvasStyle} ${fitted.fontSize}px ${fontCfg.canvasFamily}`;
   ctx.textAlign = 'left';
   ctx.textBaseline = 'top';
   let lineY = quoteStartY + quoteGlyphHeight;
-  for (const line of quoteLines) {
+  for (const line of fitted.lines) {
     if (line !== '') {
       ctx.fillText(line, innerX, lineY);
     }
-    lineY += quoteLineHeight;
+    lineY += fitted.lineHeight;
   }
   ctx.restore();
 
-  // Footer divider
   ctx.save();
   ctx.strokeStyle = palette.cardBorder;
   ctx.lineWidth = 1;
@@ -697,45 +1054,562 @@ export async function renderQuoteCard(
   ctx.stroke();
   ctx.restore();
 
-  // Footer right: Catatan Buku watermark
   const footerTextY = footerY + 28;
-  ctx.save();
-  ctx.font = '600 22px "Plus Jakarta Sans", system-ui, sans-serif';
-  ctx.fillStyle = palette.watermarkText;
-  ctx.textAlign = 'right';
-  ctx.textBaseline = 'middle';
-  const brandLabel = 'Catatan Buku';
-  const brandWidth = ctx.measureText(brandLabel).width;
-  ctx.fillText(brandLabel, innerX + contentWidth, footerTextY);
-  drawMiniBookIcon(
+  const brandWidth = drawBrandWatermark(
     ctx,
-    innerX + contentWidth - brandWidth - 30,
-    footerTextY - 11,
-    22,
+    innerX + contentWidth,
+    footerTextY,
     palette.watermarkText,
+    22,
+  );
+
+  const metaLabel = formatQuoteMeta(quote, showMeta);
+  if (metaLabel) {
+    ctx.save();
+    ctx.font = '500 22px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillStyle = palette.metaText;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    const maxMetaW = contentWidth - brandWidth - 64;
+    ctx.fillText(truncateLine(ctx, metaLabel, maxMetaW), innerX, footerTextY);
+    ctx.restore();
+  }
+}
+
+function renderEditorialLayout(
+  ctx: CanvasRenderingContext2D,
+  dims: { width: number; height: number },
+  aspect: QuoteCardAspect,
+  palette: CardPalette,
+  fontCfg: QuoteCardFontOption,
+  book: QuoteCardRenderOptions['book'],
+  quote: QuoteCardRenderOptions['quote'],
+  showMeta: boolean,
+  coverImage: HTMLImageElement | null,
+): void {
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, dims.height);
+  bgGrad.addColorStop(0, palette.fullBleedTop);
+  bgGrad.addColorStop(1, palette.fullBleedBottom);
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, dims.width, dims.height);
+  drawSubtleGrain(ctx, dims.width, dims.height);
+
+  const marginX = 84;
+  const padY = aspect === 'story' ? 112 : aspect === 'square' ? 76 : 92;
+  const contentWidth = dims.width - marginX * 2;
+
+  // Top editorial bar
+  const topBarY = padY;
+  const metaLabel = formatQuoteMeta(quote, showMeta);
+
+  ctx.save();
+  ctx.fillStyle = palette.accent;
+  drawRoundedRectPath(ctx, marginX, topBarY, 52, 4, 2);
+  ctx.fill();
+  ctx.restore();
+
+  if (metaLabel) {
+    ctx.save();
+    ctx.font = '600 22px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillStyle = palette.metaText;
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(
+      truncateLine(ctx, metaLabel, contentWidth - 80),
+      marginX + contentWidth,
+      topBarY + 2,
+    );
+    ctx.restore();
+  }
+
+  const topRuleY = topBarY + 28;
+  ctx.save();
+  ctx.strokeStyle = palette.cardBorder;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(marginX, topRuleY);
+  ctx.lineTo(marginX + contentWidth, topRuleY);
+  ctx.stroke();
+  ctx.restore();
+
+  // Bottom bar geometry
+  const coverW = 58;
+  const coverH = 84;
+  const bottomBarHeight = coverH;
+  const bottomBarY = dims.height - padY - bottomBarHeight;
+  const bottomRuleY = bottomBarY - 28;
+
+  const quoteGlyphHeight = 68;
+  const quoteZoneTop = topRuleY + 48;
+  const quoteZoneBottom = bottomRuleY - 48;
+  const maxQuoteHeight = Math.max(160, quoteZoneBottom - quoteZoneTop - quoteGlyphHeight);
+
+  const fitted = fitQuoteLines(
+    ctx,
+    quote.content.trim(),
+    contentWidth,
+    maxQuoteHeight,
+    fontCfg,
+  );
+  const quoteBlockHeight = fitted.lines.length * fitted.lineHeight;
+  const totalQuoteVisualH = quoteGlyphHeight + quoteBlockHeight;
+  const quoteStartY = Math.max(
+    quoteZoneTop,
+    Math.round(quoteZoneTop + (quoteZoneBottom - quoteZoneTop - totalQuoteVisualH) / 2),
+  );
+
+  ctx.save();
+  ctx.fillStyle = hexToRgba(palette.accent, 0.85);
+  ctx.font = `${fontCfg.glyphStyle} 104px ${fontCfg.canvasFamily}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText('“', marginX - 6, quoteStartY - 26);
+  ctx.restore();
+
+  ctx.save();
+  ctx.fillStyle = palette.quoteText;
+  ctx.font = `${fontCfg.canvasStyle} ${fitted.fontSize}px ${fontCfg.canvasFamily}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  let lineY = quoteStartY + quoteGlyphHeight;
+  for (const line of fitted.lines) {
+    if (line !== '') {
+      ctx.fillText(line, marginX, lineY);
+    }
+    lineY += fitted.lineHeight;
+  }
+  ctx.restore();
+
+  // Bottom rule + book info + watermark
+  ctx.save();
+  ctx.strokeStyle = palette.cardBorder;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(marginX, bottomRuleY);
+  ctx.lineTo(marginX + contentWidth, bottomRuleY);
+  ctx.stroke();
+  ctx.restore();
+
+  drawBookCoverThumb(
+    ctx,
+    marginX,
+    bottomBarY,
+    coverW,
+    coverH,
+    book.title,
+    coverImage,
+    7,
+  );
+
+  const watermarkCenterY = bottomBarY + coverH / 2;
+  const brandWidth = drawBrandWatermark(
+    ctx,
+    marginX + contentWidth,
+    watermarkCenterY,
+    palette.watermarkText,
+    22,
+  );
+
+  const infoX = marginX + coverW + 22;
+  const infoMaxW = contentWidth - coverW - 22 - brandWidth - 52;
+  ctx.font = '700 26px "Plus Jakarta Sans", system-ui, sans-serif';
+  const titleLine = truncateLine(ctx, book.title, infoMaxW);
+  ctx.font = '500 21px "Plus Jakarta Sans", system-ui, sans-serif';
+  const authorLine = truncateLine(
+    ctx,
+    book.author || 'Penulis tidak diketahui',
+    infoMaxW,
+  );
+
+  const infoBlockH = 32 + 4 + 26;
+  const infoTopY = bottomBarY + Math.max(0, (coverH - infoBlockH) / 2);
+
+  ctx.save();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.font = '700 26px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillStyle = palette.titleText;
+  ctx.fillText(titleLine, infoX, infoTopY);
+
+  ctx.font = '500 21px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillStyle = palette.metaText;
+  ctx.fillText(authorLine, infoX, infoTopY + 36);
+  ctx.restore();
+}
+
+function renderMinimalLayout(
+  ctx: CanvasRenderingContext2D,
+  dims: { width: number; height: number },
+  aspect: QuoteCardAspect,
+  palette: CardPalette,
+  fontCfg: QuoteCardFontOption,
+  book: QuoteCardRenderOptions['book'],
+  quote: QuoteCardRenderOptions['quote'],
+  showMeta: boolean,
+): void {
+  const bgGrad = ctx.createLinearGradient(0, 0, 0, dims.height);
+  bgGrad.addColorStop(0, palette.fullBleedTop);
+  bgGrad.addColorStop(1, palette.fullBleedBottom);
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, dims.width, dims.height);
+  drawSubtleGrain(ctx, dims.width, dims.height);
+
+  const marginX = 110;
+  const contentWidth = dims.width - marginX * 2;
+  const padY = aspect === 'story' ? 120 : aspect === 'square' ? 76 : 96;
+  const centerX = dims.width / 2;
+
+  const metaLabel = formatQuoteMeta(quote, showMeta);
+  const footerHeight = metaLabel ? 72 : 36;
+  const footerBottomY = dims.height - padY;
+  const dividerGap = 44;
+  const dividerH = 2;
+  const bookInfoGap = 32;
+  const bookInfoH = 72;
+  const glyphH = 56;
+
+  const topLimit = padY;
+  const bottomLimit = footerBottomY - footerHeight - 36;
+  const maxQuoteHeight = Math.max(
+    140,
+    bottomLimit - topLimit - glyphH - dividerGap - dividerH - bookInfoGap - bookInfoH,
+  );
+
+  const fitted = fitQuoteLines(
+    ctx,
+    quote.content.trim(),
+    contentWidth,
+    maxQuoteHeight,
+    fontCfg,
+  );
+  const quoteBlockHeight = fitted.lines.length * fitted.lineHeight;
+
+  const totalCenterH =
+    glyphH + quoteBlockHeight + dividerGap + dividerH + bookInfoGap + bookInfoH;
+  const startY = Math.max(
+    topLimit,
+    Math.round(topLimit + (bottomLimit - topLimit - totalCenterH) / 2),
+  );
+
+  // Centered opening quote ornament
+  ctx.save();
+  ctx.fillStyle = palette.accent;
+  ctx.font = `${fontCfg.glyphStyle} 84px ${fontCfg.canvasFamily}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.fillText('“', centerX, startY - 18);
+  ctx.restore();
+
+  // Centered quote text
+  ctx.save();
+  ctx.fillStyle = palette.quoteText;
+  ctx.font = `${fontCfg.canvasStyle} ${fitted.fontSize}px ${fontCfg.canvasFamily}`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  let lineY = startY + glyphH;
+  for (const line of fitted.lines) {
+    if (line !== '') {
+      ctx.fillText(line, centerX, lineY);
+    }
+    lineY += fitted.lineHeight;
+  }
+  ctx.restore();
+
+  // Short centered accent divider
+  const dividerY = startY + glyphH + quoteBlockHeight + dividerGap;
+  ctx.save();
+  ctx.fillStyle = palette.accent;
+  drawRoundedRectPath(ctx, centerX - 32, dividerY, 64, dividerH, 1);
+  ctx.fill();
+  ctx.restore();
+
+  // Centered book title & author
+  const bookInfoY = dividerY + dividerH + bookInfoGap;
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'top';
+  ctx.font = '700 28px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillStyle = palette.titleText;
+  ctx.fillText(truncateLine(ctx, book.title, contentWidth), centerX, bookInfoY);
+
+  ctx.font = '500 22px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillStyle = palette.metaText;
+  ctx.fillText(
+    truncateLine(ctx, book.author || 'Penulis tidak diketahui', contentWidth),
+    centerX,
+    bookInfoY + 38,
   );
   ctx.restore();
 
-  // Footer left: Page & Chapter
-  if (showMeta) {
-    const parts: string[] = [];
-    if (quote.pageLabel || quote.pageNumber) {
-      parts.push(`Hal. ${quote.pageLabel ?? quote.pageNumber}`);
+  // Bottom centered meta & watermark
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  if (metaLabel) {
+    ctx.font = '500 21px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillStyle = palette.metaText;
+    ctx.fillText(
+      truncateLine(ctx, metaLabel, contentWidth),
+      centerX,
+      footerBottomY - 46,
+    );
+  }
+  ctx.font = '600 21px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillStyle = palette.watermarkText;
+  ctx.fillText('Catatan Buku', centerX, footerBottomY - 12);
+  ctx.restore();
+}
+
+function renderPosterLayout(
+  ctx: CanvasRenderingContext2D,
+  dims: { width: number; height: number },
+  aspect: QuoteCardAspect,
+  palette: CardPalette,
+  fontCfg: QuoteCardFontOption,
+  book: QuoteCardRenderOptions['book'],
+  quote: QuoteCardRenderOptions['quote'],
+  showMeta: boolean,
+  coverImage: HTMLImageElement | null,
+): void {
+  // Base backdrop
+  if (coverImage && coverImage.naturalWidth > 0 && coverImage.naturalHeight > 0) {
+    drawBlurredCoverBackdrop(ctx, dims.width, dims.height, coverImage);
+    const scrim = ctx.createLinearGradient(0, 0, 0, dims.height);
+    scrim.addColorStop(0, 'rgba(10, 14, 12, 0.56)');
+    scrim.addColorStop(0.5, 'rgba(10, 14, 12, 0.68)');
+    scrim.addColorStop(1, 'rgba(10, 14, 12, 0.84)');
+    ctx.fillStyle = scrim;
+    ctx.fillRect(0, 0, dims.width, dims.height);
+
+    const tint = ctx.createRadialGradient(
+      dims.width * 0.5,
+      dims.height * 0.35,
+      60,
+      dims.width * 0.5,
+      dims.height * 0.35,
+      dims.width * 0.85,
+    );
+    tint.addColorStop(0, hexToRgba(palette.bgTop, 0.28));
+    tint.addColorStop(1, hexToRgba(palette.bgBottom, 0.38));
+    ctx.fillStyle = tint;
+    ctx.fillRect(0, 0, dims.width, dims.height);
+  } else {
+    const bgGrad = ctx.createLinearGradient(0, 0, 0, dims.height);
+    bgGrad.addColorStop(0, palette.isLight ? '#17231e' : palette.bgTop);
+    bgGrad.addColorStop(1, palette.isLight ? '#0b110e' : palette.bgBottom);
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, dims.width, dims.height);
+
+    const glow = ctx.createRadialGradient(
+      dims.width * 0.25,
+      dims.height * 0.22,
+      40,
+      dims.width * 0.35,
+      dims.height * 0.4,
+      dims.width * 0.85,
+    );
+    glow.addColorStop(0, hexToRgba(palette.accent, 0.24));
+    glow.addColorStop(1, hexToRgba(palette.accent, 0));
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, dims.width, dims.height);
+  }
+
+  const marginX = 84;
+  const padY = aspect === 'story' ? 108 : aspect === 'square' ? 72 : 88;
+  const contentWidth = dims.width - marginX * 2;
+  const isSquare = aspect === 'square';
+  const coverW = isSquare ? 82 : 96;
+  const coverH = isSquare ? 120 : 140;
+
+  drawBookCoverThumb(
+    ctx,
+    marginX,
+    padY,
+    coverW,
+    coverH,
+    book.title,
+    coverImage,
+    10,
+  );
+
+  const titleX = marginX + coverW + 28;
+  const titleMaxW = contentWidth - coverW - 28;
+  ctx.font = '700 32px "Plus Jakarta Sans", system-ui, sans-serif';
+  const titleLines = wrapUpToMaxLines(ctx, book.title, titleMaxW, 2);
+  const titleLineHeight = 40;
+  const authorLineHeight = 30;
+  const metaBlockH = titleLines.length * titleLineHeight + 6 + authorLineHeight;
+  let metaCursorY = padY + Math.max(0, (coverH - metaBlockH) / 2);
+
+  ctx.save();
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillStyle = '#ffffff';
+  for (const line of titleLines) {
+    ctx.fillText(line, titleX, metaCursorY);
+    metaCursorY += titleLineHeight;
+  }
+
+  ctx.font = '500 23px "Plus Jakarta Sans", system-ui, sans-serif';
+  ctx.fillStyle = 'rgba(240, 245, 242, 0.78)';
+  ctx.fillText(
+    truncateLine(ctx, book.author || 'Penulis tidak diketahui', titleMaxW),
+    titleX,
+    metaCursorY + 6,
+  );
+  ctx.restore();
+
+  const footerHeight = 52;
+  const footerY = dims.height - padY - footerHeight;
+  const quoteZoneTop = padY + coverH + (isSquare ? 40 : 56);
+  const quoteZoneBottom = footerY - (isSquare ? 36 : 48);
+  const quoteGlyphHeight = 50;
+  const maxQuoteHeight = Math.max(140, quoteZoneBottom - quoteZoneTop - quoteGlyphHeight);
+
+  const fitted = fitQuoteLines(
+    ctx,
+    quote.content.trim(),
+    contentWidth,
+    maxQuoteHeight,
+    fontCfg,
+  );
+  const quoteBlockHeight = fitted.lines.length * fitted.lineHeight;
+  const totalQuoteVisualH = quoteGlyphHeight + quoteBlockHeight;
+  const quoteStartY = Math.max(
+    quoteZoneTop,
+    Math.round(quoteZoneTop + (quoteZoneBottom - quoteZoneTop - totalQuoteVisualH) / 2),
+  );
+
+  const posterAccent = palette.isLight ? '#7dd3fc' : palette.accent;
+
+  ctx.save();
+  ctx.fillStyle = posterAccent;
+  ctx.font = `${fontCfg.glyphStyle} 82px ${fontCfg.canvasFamily}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  ctx.fillText('“', marginX - 4, quoteStartY - 18);
+  ctx.restore();
+
+  ctx.save();
+  ctx.fillStyle = '#f7f9f8';
+  ctx.font = `${fontCfg.canvasStyle} ${fitted.fontSize}px ${fontCfg.canvasFamily}`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'top';
+  let lineY = quoteStartY + quoteGlyphHeight;
+  for (const line of fitted.lines) {
+    if (line !== '') {
+      ctx.fillText(line, marginX, lineY);
     }
-    if (quote.chapter && quote.chapter.trim()) {
-      parts.push(quote.chapter.trim());
-    }
-    if (parts.length > 0) {
-      ctx.save();
-      ctx.font = '500 22px "Plus Jakarta Sans", system-ui, sans-serif';
-      ctx.fillStyle = palette.metaText;
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'middle';
-      const maxMetaW = contentWidth - brandWidth - 64;
-      const metaLabel = truncateLine(ctx, parts.join(' · '), maxMetaW);
-      ctx.fillText(metaLabel, innerX, footerTextY);
-      ctx.restore();
-    }
+    lineY += fitted.lineHeight;
+  }
+  ctx.restore();
+
+  ctx.save();
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(marginX, footerY);
+  ctx.lineTo(marginX + contentWidth, footerY);
+  ctx.stroke();
+  ctx.restore();
+
+  const footerTextY = footerY + 28;
+  const brandWidth = drawBrandWatermark(
+    ctx,
+    marginX + contentWidth,
+    footerTextY,
+    'rgba(240, 245, 242, 0.65)',
+    22,
+  );
+
+  const metaLabel = formatQuoteMeta(quote, showMeta);
+  if (metaLabel) {
+    ctx.save();
+    ctx.font = '500 22px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillStyle = 'rgba(240, 245, 242, 0.78)';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    const maxMetaW = contentWidth - brandWidth - 64;
+    ctx.fillText(truncateLine(ctx, metaLabel, maxMetaW), marginX, footerTextY);
+    ctx.restore();
+  }
+}
+
+export async function renderQuoteCard(
+  canvas: HTMLCanvasElement,
+  options: QuoteCardRenderOptions,
+): Promise<void> {
+  const layout = options.layout ?? 'card';
+  const fontId = options.font ?? 'newsreader';
+  await ensureFontsReady(fontId);
+
+  const { book, quote, aspect, theme, showMeta, coverImage } = options;
+  const dims = QUOTE_CARD_ASPECTS[aspect];
+  const palette =
+    theme === 'cover'
+      ? buildAdaptiveCoverPalette(book.title, coverImage)
+      : STATIC_PALETTES[theme];
+  const fontCfg = getFontConfig(fontId);
+
+  canvas.width = dims.width;
+  canvas.height = dims.height;
+
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  switch (layout) {
+    case 'editorial':
+      renderEditorialLayout(
+        ctx,
+        dims,
+        aspect,
+        palette,
+        fontCfg,
+        book,
+        quote,
+        showMeta,
+        coverImage,
+      );
+      break;
+    case 'minimal':
+      renderMinimalLayout(
+        ctx,
+        dims,
+        aspect,
+        palette,
+        fontCfg,
+        book,
+        quote,
+        showMeta,
+      );
+      break;
+    case 'poster':
+      renderPosterLayout(
+        ctx,
+        dims,
+        aspect,
+        palette,
+        fontCfg,
+        book,
+        quote,
+        showMeta,
+        coverImage,
+      );
+      break;
+    case 'card':
+    default:
+      renderCardLayout(
+        ctx,
+        dims,
+        aspect,
+        palette,
+        fontCfg,
+        book,
+        quote,
+        showMeta,
+        coverImage,
+      );
+      break;
   }
 }
 
