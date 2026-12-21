@@ -9,6 +9,7 @@ import {
   Plus,
   Search,
   Copy,
+  Share2,
   ChevronDown,
 } from 'lucide-react';
 import {
@@ -32,6 +33,7 @@ import {
 import { BookCover } from '../components/BookCover';
 import { BookFormModal } from '../components/BookFormModal';
 import { NoteFormModal } from '../components/NoteFormModal';
+import { ShareQuoteModal } from '../components/ShareQuoteModal';
 import { ConfirmModal } from '../components/ConfirmModal';
 
 type DetailTab = 'notes' | 'quotes' | 'history';
@@ -73,6 +75,7 @@ export function BookDetailPage() {
   }>({ open: false, type: 'note', note: null });
 
   const [deleteNoteTarget, setDeleteNoteTarget] = useState<BookNote | null>(null);
+  const [shareQuoteTarget, setShareQuoteTarget] = useState<BookNote | null>(null);
   const [deleteSessionId, setDeleteSessionId] = useState<number | null>(null);
 
   const notes = useMemo(
@@ -435,6 +438,14 @@ export function BookDetailPage() {
                     <div className="flex items-center gap-1">
                       <button
                         type="button"
+                        aria-label="Bagikan kutipan"
+                        onClick={() => setShareQuoteTarget(q)}
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 ease-out hover:bg-elevated hover:text-ink"
+                      >
+                        <Share2 className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
                         aria-label="Salin kutipan"
                         onClick={() => void handleCopyQuote(q.content)}
                         className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted transition-colors duration-150 ease-out hover:bg-elevated hover:text-ink"
@@ -572,6 +583,13 @@ export function BookDetailPage() {
         message="Sesi ini akan dihapus dari statistik dan riwayat buku."
         confirmLabel="Hapus"
         destructive
+      />
+
+      <ShareQuoteModal
+        open={Boolean(shareQuoteTarget)}
+        onClose={() => setShareQuoteTarget(null)}
+        book={book}
+        quote={shareQuoteTarget}
       />
     </div>
   );
