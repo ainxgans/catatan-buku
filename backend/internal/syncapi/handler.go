@@ -26,6 +26,7 @@ type Book struct {
 	LastSnippet      *string `json:"lastSnippet,omitempty"`
 	Status           string  `json:"status"`
 	CoverURL         *string `json:"coverUrl,omitempty"`
+	FinishedAt       *int64  `json:"finishedAt,omitempty"`
 	CreatedAt        int64   `json:"createdAt"`
 	UpdatedAt        int64   `json:"updatedAt"`
 }
@@ -56,10 +57,18 @@ type BookNote struct {
 	UpdatedAt  int64   `json:"updatedAt"`
 }
 
+type ReadingGoals struct {
+	DailyUnit         string `json:"dailyUnit"`
+	DailyTarget       int    `json:"dailyTarget"`
+	YearlyBooksTarget int    `json:"yearlyBooksTarget"`
+	UpdatedAt         int64  `json:"updatedAt"`
+}
+
 type SyncData struct {
 	Books    []Book           `json:"books"`
 	Sessions []ReadingSession `json:"sessions"`
 	Notes    []BookNote       `json:"notes"`
+	Goals    *ReadingGoals    `json:"goals,omitempty"`
 }
 
 type Handler struct {
@@ -160,7 +169,7 @@ func (h *Handler) LoadUserData(
 	bookRows, err := h.pool.Query(
 		ctx,
 		`SELECT id, title, author, total_pages, current_page, current_page_label,
-		        current_line, last_snippet, status, cover_url, created_at, updated_at
+		        current_line, last_snippet, status, cover_url, finished_at, created_at, updated_at
 		 FROM books WHERE user_id = $1 ORDER BY updated_at DESC`,
 		userID,
 	)
@@ -173,7 +182,7 @@ func (h *Handler) LoadUserData(
 		var b Book
 		if err := bookRows.Scan(
 			&b.ID, &b.Title, &b.Author, &b.TotalPages, &b.CurrentPage, &b.CurrentPageLabel,
-			&b.CurrentLine, &b.LastSnippet, &b.Status, &b.CoverURL, &b.CreatedAt, &b.UpdatedAt,
+			&b.CurrentLine, &b.LastSnippet, &b.Status, &b.CoverURL, &b.FinishedAt, &b.CreatedAt, &b.UpdatedAt,
 		); err != nil {
 			return nil, nil, fmt.Errorf("scan book: %w", err)
 		}
@@ -234,6 +243,19 @@ func (h *Handler) LoadUserData(
 		return nil, nil, fmt.Errorf("iterate notes: %w", err)
 	}
 
+	var goals ReadingGoals
+	err = h.pool.QueryRow(
+		ctx,
+		`SELECT daily_unit, daily_target, yearly_books_target, updated_at
+		 FROM reading_goals WHERE user_id = $1`,
+		userID,
+	).Scan(&goals.DailyUnit, &goals.DailyTarget, &goals.YearlyBooksTarget, &goals.UpdatedAt)
+	if err == nil {
+		data.Goals = &goals
+	} else if !errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil, fmt.Errorf("query reading goals: %w", err)
+	}
+
 	var lastSynced int64
 	var lastSyncedPtr *int64
 	err = h.pool.QueryRow(
@@ -283,10 +305,10 @@ func (h *Handler) SaveUserData(
 			ctx,
 			`INSERT INTO books (
 				user_id, id, title, author, total_pages, current_page, current_page_label,
-				current_line, last_snippet, status, cover_url, created_at, updated_at
-			) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+				current_line, last_snippet, status, cover_url, finished_at, created_at, updated_at
+			) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
 			userID, b.ID, b.Title, b.Author, b.TotalPages, b.CurrentPage, b.CurrentPageLabel,
-			b.CurrentLine, b.LastSnippet, b.Status, b.CoverURL, b.CreatedAt, b.UpdatedAt,
+			b.CurrentLine, b.LastSnippet, b.Status, b.CoverURL, b.FinishedAt, b.CreatedAt, b.UpdatedAt,
 		); err != nil {
 			return 0, fmt.Errorf("insert book %d: %w", b.ID, err)
 		}
@@ -328,6 +350,33 @@ func (h *Handler) SaveUserData(
 			n.Type, n.Content, n.CreatedAt, n.UpdatedAt,
 		); err != nil {
 			return 0, fmt.Errorf("insert note %d: %w", n.ID, err)
+		}
+	}
+
+	if data.Goals != nil {
+		dailyUnit := "pages"
+		if data.Goals.DailyUnit == "minutes" {
+			dailyUnit = "minutes"
+		}
+		dailyTarget := max(0, data.Goals.DailyTarget)
+		yearlyTarget := max(0, data.Goals.YearlyBooksTarget)
+		updatedAt := data.Goals.UpdatedAt
+		if updatedAt <= 0 {
+			updatedAt = time.Now().UnixMilli()
+		}
+		if _, err := tx.Exec(
+			ctx,
+			`INSERT INTO reading_goals (
+				user_id, daily_unit, daily_target, yearly_books_target, updated_at
+			) VALUES ($1,$2,$3,$4,$5)
+			ON CONFLICT (user_id) DO UPDATE SET
+				daily_unit = EXCLUDED.daily_unit,
+				daily_target = EXCLUDED.daily_target,
+				yearly_books_target = EXCLUDED.yearly_books_target,
+				updated_at = EXCLUDED.updated_at`,
+			userID, dailyUnit, dailyTarget, yearlyTarget, updatedAt,
+		); err != nil {
+			return 0, fmt.Errorf("upsert reading goals: %w", err)
 		}
 	}
 

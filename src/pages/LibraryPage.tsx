@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { BookPlus, Search, X, ChevronDown, Play } from 'lucide-react';
+import { BookPlus, Search, X, ChevronDown, Play, CheckCircle2 } from 'lucide-react';
 import { db, type BookStatus } from '../db/db';
 import {
   BOOK_STATUS_LABELS,
   calculateProgressPercent,
   formatPageDisplay,
 } from '../utils/format';
+import { computeDailyGoalProgress } from '../utils/stats';
 import { BookCard } from '../components/BookCard';
 import { BookCover } from '../components/BookCover';
 import { BookFormModal } from '../components/BookFormModal';
@@ -32,6 +33,19 @@ export function LibraryPage() {
   const books = useLiveQuery(
     () => db.books.orderBy('updatedAt').reverse().toArray(),
     [],
+  );
+  const goals = useLiveQuery(() => db.goals.get('default'), []);
+  const todayMidnight = useMemo(() => {
+    const now = new Date();
+    return new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  }, []);
+  const todaySessions = useLiveQuery(
+    () => db.sessions.where('startedAt').aboveOrEqual(todayMidnight).toArray(),
+    [todayMidnight],
+  );
+  const dailyGoal = useMemo(
+    () => computeDailyGoalProgress(todaySessions ?? [], goals),
+    [todaySessions, goals],
   );
 
   useEffect(() => {
@@ -141,6 +155,41 @@ export function LibraryPage() {
           </button>
         </div>
       </header>
+
+      {dailyGoal.active && (
+        <Link
+          to="/stats"
+          className="block rounded-lg border border-line bg-card px-3.5 py-2.5 transition-colors duration-200 ease-out hover:bg-elevated/50"
+        >
+          <div className="flex items-center justify-between gap-3 text-[13px]">
+            <span className="text-ink-secondary tabular-nums">
+              Target hari ini ·{' '}
+              <span className="font-medium text-ink">
+                {dailyGoal.current} / {dailyGoal.target}{' '}
+                {dailyGoal.unit === 'minutes' ? 'mnt' : 'hal'}
+              </span>
+            </span>
+            {dailyGoal.achieved ? (
+              <span className="inline-flex shrink-0 items-center gap-1 font-medium text-success">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                Tercapai
+              </span>
+            ) : (
+              <span className="shrink-0 font-medium text-ink-muted tabular-nums">
+                {dailyGoal.percent}%
+              </span>
+            )}
+          </div>
+          <div className="mt-2 h-[2px] w-full overflow-hidden rounded-full bg-muted">
+            <div
+              className={`h-full rounded-full transition-[width] duration-300 ease-out ${
+                dailyGoal.achieved ? 'bg-success-solid' : 'bg-accent'
+              }`}
+              style={{ width: `${dailyGoal.percent}%` }}
+            />
+          </div>
+        </Link>
+      )}
 
       {searchOpen && (
         <div className="relative">

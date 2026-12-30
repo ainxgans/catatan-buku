@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link } from 'react-router-dom';
+import { CheckCircle2, Target } from 'lucide-react';
 import { db } from '../db/db';
 import {
   computeBookEta,
+  computeDailyGoalProgress,
   computeStreakAndHeatmap,
   computeSummaryStats,
+  computeYearlyGoalProgress,
   type HeatmapDay,
 } from '../utils/stats';
 import {
@@ -14,6 +17,7 @@ import {
   formatEtaHours,
 } from '../utils/format';
 import { BookCover } from '../components/BookCover';
+import { GoalSettingsModal } from '../components/GoalSettingsModal';
 
 const HEATMAP_COLORS: Record<HeatmapDay['level'], string> = {
   0: 'bg-elevated border-line',
@@ -26,11 +30,23 @@ const HEATMAP_COLORS: Record<HeatmapDay['level'], string> = {
 export function StatsPage() {
   const books = useLiveQuery(() => db.books.toArray(), []);
   const sessions = useLiveQuery(() => db.sessions.toArray(), []);
+  const goals = useLiveQuery(() => db.goals.get('default'), []);
   const [selectedDay, setSelectedDay] = useState<HeatmapDay | null>(null);
+  const [goalModalOpen, setGoalModalOpen] = useState(false);
 
   const summary = useMemo(
     () => computeSummaryStats(sessions ?? []),
     [sessions],
+  );
+
+  const dailyGoal = useMemo(
+    () => computeDailyGoalProgress(sessions ?? [], goals),
+    [sessions, goals],
+  );
+
+  const yearlyGoal = useMemo(
+    () => computeYearlyGoalProgress(books ?? [], goals),
+    [books, goals],
   );
 
   const { currentStreak, longestStreak, heatmap } = useMemo(
@@ -105,6 +121,119 @@ export function StatsPage() {
           <p className="mt-1 text-[13px] font-medium text-ink-secondary">Kecepatan</p>
           <p className="text-[13px] text-ink-muted">halaman / jam</p>
         </div>
+      </section>
+
+      <section className="space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-serif text-[20px] font-medium text-ink">
+            Target membaca
+          </h2>
+          <button
+            type="button"
+            onClick={() => setGoalModalOpen(true)}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line bg-card px-3 text-[13px] font-medium text-ink transition-colors duration-200 ease-out hover:bg-elevated"
+          >
+            <Target className="h-3.5 w-3.5 text-accent" />
+            <span>Atur target</span>
+          </button>
+        </div>
+
+        {!dailyGoal.active && !yearlyGoal.active ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-card px-5 py-4">
+            <p className="text-[15px] text-ink-secondary">
+              Belum ada target baca aktif. Pasang target harian atau tahunan agar
+              ritme membaca lebih konsisten.
+            </p>
+            <button
+              type="button"
+              onClick={() => setGoalModalOpen(true)}
+              className="min-h-10 shrink-0 rounded-lg bg-accent px-4 text-[13px] font-medium text-accent-ink transition-colors duration-200 ease-out hover:bg-accent-hover"
+            >
+              Pasang target
+            </button>
+          </div>
+        ) : (
+          <div
+            className={`grid grid-cols-1 gap-4 ${
+              dailyGoal.active && yearlyGoal.active ? 'sm:grid-cols-2' : ''
+            }`}
+          >
+            {dailyGoal.active && (
+              <div className="space-y-3 rounded-xl border border-line bg-card p-5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="text-[13px] font-medium text-ink-secondary">
+                    Target hari ini
+                  </p>
+                  {dailyGoal.achieved ? (
+                    <span className="inline-flex items-center gap-1 text-[13px] font-medium text-success">
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      Tercapai
+                    </span>
+                  ) : (
+                    <span className="text-[13px] font-medium text-ink-muted tabular-nums">
+                      {dailyGoal.percent}%
+                    </span>
+                  )}
+                </div>
+                <p className="font-serif text-[26px] font-normal leading-tight text-ink tabular-nums">
+                  {dailyGoal.current}{' '}
+                  <span className="font-sans text-[15px] text-ink-muted">
+                    / {dailyGoal.target} {dailyGoal.unit === 'minutes' ? 'mnt' : 'hal'}
+                  </span>
+                </p>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                  <div
+                    className={`h-full rounded-full transition-[width] duration-300 ease-out ${
+                      dailyGoal.achieved ? 'bg-success-solid' : 'bg-accent'
+                    }`}
+                    style={{ width: `${dailyGoal.percent}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {yearlyGoal.active && (
+              <div className="space-y-3 rounded-xl border border-line bg-card p-5">
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="text-[13px] font-medium text-ink-secondary">
+                    Target tahun {yearlyGoal.year}
+                  </p>
+                  <span
+                    className={`text-[13px] font-medium ${
+                      yearlyGoal.achieved
+                        ? 'text-success'
+                        : yearlyGoal.paceStatus === 'behind'
+                          ? 'text-warning'
+                          : 'text-accent'
+                    }`}
+                  >
+                    {yearlyGoal.achieved
+                      ? 'Target tercapai!'
+                      : yearlyGoal.paceStatus === 'ahead'
+                        ? `Lebih cepat ${yearlyGoal.paceDelta} buku`
+                        : yearlyGoal.paceStatus === 'behind'
+                          ? `Tertinggal ${Math.abs(yearlyGoal.paceDelta)} buku`
+                          : 'Sesuai jadwal'}
+                  </span>
+                </div>
+                <p className="font-serif text-[26px] font-normal leading-tight text-ink tabular-nums">
+                  {yearlyGoal.completed}{' '}
+                  <span className="font-sans text-[15px] text-ink-muted">
+                    / {yearlyGoal.target} buku ({yearlyGoal.percent}%)
+                  </span>
+                </p>
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+                  <div
+                    className={`h-full rounded-full transition-[width] duration-300 ease-out ${
+                      yearlyGoal.achieved ? 'bg-success-solid' : 'bg-accent'
+                    }`}
+                    style={{ width: `${yearlyGoal.percent}%` }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </section>
 
       <section className="space-y-4 rounded-xl border border-line bg-card p-5 sm:p-6">
@@ -213,6 +342,11 @@ export function StatsPage() {
           </div>
         )}
       </section>
+      <GoalSettingsModal
+        open={goalModalOpen}
+        onClose={() => setGoalModalOpen(false)}
+        goals={goals}
+      />
     </div>
   );
 }

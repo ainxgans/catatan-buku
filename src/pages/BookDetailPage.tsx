@@ -34,6 +34,7 @@ import { BookCover } from '../components/BookCover';
 import { BookFormModal } from '../components/BookFormModal';
 import { NoteFormModal } from '../components/NoteFormModal';
 import { ShareQuoteModal } from '../components/ShareQuoteModal';
+import { ManualSessionModal } from '../components/ManualSessionModal';
 import { ConfirmModal } from '../components/ConfirmModal';
 
 type DetailTab = 'notes' | 'quotes' | 'history';
@@ -67,6 +68,7 @@ export function BookDetailPage() {
   const [noteSearch, setNoteSearch] = useState('');
   const [editBookOpen, setEditBookOpen] = useState(false);
   const [deleteBookOpen, setDeleteBookOpen] = useState(false);
+  const [manualSessionOpen, setManualSessionOpen] = useState(false);
 
   const [noteModalState, setNoteModalState] = useState<{
     open: boolean;
@@ -251,7 +253,7 @@ export function BookDetailPage() {
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-4 pt-1">
+          <div className="flex flex-wrap items-center gap-3 pt-1">
             <Link
               to={`/timer?bookId=${book.id}`}
               className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-accent px-5 text-[15px] font-medium text-accent-ink transition-colors duration-200 ease-out hover:bg-accent-hover sm:w-auto"
@@ -259,6 +261,15 @@ export function BookDetailPage() {
               <Play className="h-4 w-4 fill-current" />
               <span>{book.currentPage > 0 ? 'Lanjutkan baca' : 'Mulai baca'}</span>
             </Link>
+
+            <button
+              type="button"
+              onClick={() => setManualSessionOpen(true)}
+              className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-lg border border-line bg-card px-4 text-[15px] font-medium text-ink transition-colors duration-200 ease-out hover:bg-elevated sm:w-auto"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Catat manual</span>
+            </button>
 
             {sessions && sessions.length > 0 && (
               <p className="text-[13px] text-ink-muted tabular-nums">
@@ -480,7 +491,21 @@ export function BookDetailPage() {
       )}
 
       {activeTab === 'history' && (
-        <section>
+        <section className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-[13px] text-ink-muted tabular-nums">
+              {sessions?.length ?? 0} sesi tercatat
+            </p>
+            <button
+              type="button"
+              onClick={() => setManualSessionOpen(true)}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-accent px-4 text-[15px] font-medium text-accent-ink transition-colors duration-200 ease-out hover:bg-accent-hover"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Catat manual</span>
+            </button>
+          </div>
+
           {!sessions || sessions.length === 0 ? (
             <p className="py-12 text-center text-[15px] text-ink-secondary">
               Belum ada riwayat sesi baca untuk buku ini.
@@ -590,6 +615,12 @@ export function BookDetailPage() {
         onClose={() => setShareQuoteTarget(null)}
         book={book}
         quote={shareQuoteTarget}
+      />
+
+      <ManualSessionModal
+        open={manualSessionOpen}
+        onClose={() => setManualSessionOpen(false)}
+        book={book}
       />
     </div>
   );

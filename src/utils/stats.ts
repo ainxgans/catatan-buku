@@ -1,4 +1,4 @@
-import type { Book, ReadingSession } from '../db/db';
+import type { Book, DailyGoalUnit, ReadingGoals, ReadingSession } from '../db/db';
 import { calculatePagesPerHour, toLocalDateKey } from './format';
 
 export interface SummaryStats {
@@ -198,5 +198,106 @@ export function computeStreakAndHeatmap(
     currentStreak,
     longestStreak,
     heatmap,
+  };
+}
+
+export interface DailyGoalProgress {
+  unit: DailyGoalUnit;
+  current: number;
+  target: number;
+  active: boolean;
+  percent: number;
+  achieved: boolean;
+}
+
+export function computeDailyGoalProgress(
+  sessions: ReadingSession[],
+  goals?: ReadingGoals,
+  nowMs = Date.now(),
+): DailyGoalProgress {
+  const unit: DailyGoalUnit = goals?.dailyUnit === 'minutes' ? 'minutes' : 'pages';
+  const target = goals && goals.dailyTarget > 0 ? Math.floor(goals.dailyTarget) : 0;
+  const active = target > 0;
+  const todayKey = toLocalDateKey(nowMs);
+
+  let totalPages = 0;
+  let totalSeconds = 0;
+  for (const s of sessions) {
+    if (toLocalDateKey(s.startedAt) === todayKey) {
+      totalPages += Math.max(0, s.endPage - s.startPage);
+      totalSeconds += Math.max(0, s.durationSeconds);
+    }
+  }
+
+  const current = unit === 'minutes' ? Math.floor(totalSeconds / 60) : totalPages;
+  const percent = active ? Math.min(100, Math.round((current / target) * 100)) : 0;
+  const achieved = active && current >= target;
+
+  return { unit, current, target, active, percent, achieved };
+}
+
+export interface YearlyGoalProgress {
+  year: number;
+  completed: number;
+  target: number;
+  active: boolean;
+  percent: number;
+  achieved: boolean;
+  expectedByNow: number;
+  paceDelta: number;
+  paceStatus: 'ahead' | 'on_track' | 'behind';
+}
+
+export function computeYearlyGoalProgress(
+  books: Book[],
+  goals?: ReadingGoals,
+  nowDate = new Date(),
+): YearlyGoalProgress {
+  const year = nowDate.getFullYear();
+  const target =
+    goals && goals.yearlyBooksTarget > 0 ? Math.floor(goals.yearlyBooksTarget) : 0;
+  const active = target > 0;
+
+  let completed = 0;
+  for (const b of books) {
+    if (b.status !== 'finished') continue;
+    const finishedYear = new Date(b.finishedAt ?? b.updatedAt).getFullYear();
+    if (finishedYear === year) {
+      completed += 1;
+    }
+  }
+
+  const startOfYear = new Date(year, 0, 1).getTime();
+  const startOfNextYear = new Date(year + 1, 0, 1).getTime();
+  const dayMs = 86_400_000;
+  const daysInYear = Math.round((startOfNextYear - startOfYear) / dayMs);
+  const todayMidnight = new Date(
+    year,
+    nowDate.getMonth(),
+    nowDate.getDate(),
+  ).getTime();
+  const dayOfYear = Math.min(
+    daysInYear,
+    Math.max(1, Math.round((todayMidnight - startOfYear) / dayMs) + 1),
+  );
+
+  const expectedByNow = active ? target * (dayOfYear / daysInYear) : 0;
+  const paceDelta = Math.round(completed - expectedByNow);
+  const paceStatus: YearlyGoalProgress['paceStatus'] =
+    paceDelta > 0 ? 'ahead' : paceDelta < 0 ? 'behind' : 'on_track';
+
+  const percent = active ? Math.min(100, Math.round((completed / target) * 100)) : 0;
+  const achieved = active && completed >= target;
+
+  return {
+    year,
+    completed,
+    target,
+    active,
+    percent,
+    achieved,
+    expectedByNow,
+    paceDelta,
+    paceStatus,
   };
 }

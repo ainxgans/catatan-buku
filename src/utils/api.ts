@@ -1,7 +1,14 @@
-import type { Book, BookNote, ReadingSession } from '../db/db';
+import type { Book, BookNote, DailyGoalUnit, ReadingSession } from '../db/db';
 
 const API_BASE =
   (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? '';
+
+export interface ReadingGoalsSync {
+  dailyUnit: DailyGoalUnit;
+  dailyTarget: number;
+  yearlyBooksTarget: number;
+  updatedAt: number;
+}
 
 export interface AuthUser {
   id: number;
@@ -20,6 +27,7 @@ export interface CloudSyncPayload {
   books: Book[];
   sessions: ReadingSession[];
   notes: BookNote[];
+  goals?: ReadingGoalsSync;
 }
 
 export interface CloudSyncResponse {

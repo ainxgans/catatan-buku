@@ -45,6 +45,7 @@ func TestSyncRoundTripWithPostgres(t *testing.T) {
 	}
 
 	pageLabel := "xii"
+	finishedAt := int64(1700000900000)
 	payload := map[string]any{
 		"data": SyncData{
 			Books: []Book{
@@ -56,6 +57,7 @@ func TestSyncRoundTripWithPostgres(t *testing.T) {
 					CurrentPage:      0,
 					CurrentPageLabel: &pageLabel,
 					Status:           "reading",
+					FinishedAt:       &finishedAt,
 					CreatedAt:        1700000000000,
 					UpdatedAt:        1700000001000,
 				},
@@ -81,6 +83,12 @@ func TestSyncRoundTripWithPostgres(t *testing.T) {
 					CreatedAt: 1700000000000,
 					UpdatedAt: 1700000000000,
 				},
+			},
+			Goals: &ReadingGoals{
+				DailyUnit:         "minutes",
+				DailyTarget:       30,
+				YearlyBooksTarget: 24,
+				UpdatedAt:         1700000800000,
 			},
 		},
 	}
@@ -124,7 +132,70 @@ func TestSyncRoundTripWithPostgres(t *testing.T) {
 	if got.Data.Books[0].CurrentPageLabel == nil || *got.Data.Books[0].CurrentPageLabel != "xii" {
 		t.Fatalf("expected currentPageLabel=xii, got %+v", got.Data.Books[0].CurrentPageLabel)
 	}
+	if got.Data.Books[0].FinishedAt == nil || *got.Data.Books[0].FinishedAt != finishedAt {
+		t.Fatalf("expected finishedAt=%d, got %+v", finishedAt, got.Data.Books[0].FinishedAt)
+	}
+	if got.Data.Goals == nil {
+		t.Fatal("expected goals to be persisted")
+	}
+	if got.Data.Goals.DailyUnit != "minutes" || got.Data.Goals.DailyTarget != 30 || got.Data.Goals.YearlyBooksTarget != 24 {
+		t.Fatalf("unexpected goals: %+v", got.Data.Goals)
+	}
 	if len(got.Data.Sessions) != 1 || len(got.Data.Notes) != 1 {
 		t.Fatalf("expected 1 session and 1 note, got %d sessions, %d notes", len(got.Data.Sessions), len(got.Data.Notes))
+	}
+}
+
+func TestSyncDataJSONCompatibility(t *testing.T) {
+	legacyJSON := `{"books":[{"id":1,"title":"A","author":"B","totalPages":100,"currentPage":10,"status":"reading","createdAt":1,"updatedAt":2}],"sessions":[],"notes":[]}`
+	var legacy SyncData
+	if err := json.Unmarshal([]byte(legacyJSON), &legacy); err != nil {
+		t.Fatalf("unmarshal legacy SyncData: %v", err)
+	}
+	if legacy.Goals != nil {
+		t.Fatalf("expected nil goals for legacy payload, got %+v", legacy.Goals)
+	}
+	if legacy.Books[0].FinishedAt != nil {
+		t.Fatalf("expected nil finishedAt for legacy book, got %+v", legacy.Books[0].FinishedAt)
+	}
+
+	finishedAt := int64(1700000005000)
+	modern := SyncData{
+		Books: []Book{
+			{
+				ID:         2,
+				Title:      "B",
+				Author:     "C",
+				TotalPages: 200,
+				Status:     "finished",
+				FinishedAt: &finishedAt,
+				CreatedAt:  1,
+				UpdatedAt:  2,
+			},
+		},
+		Sessions: []ReadingSession{},
+		Notes:    []BookNote{},
+		Goals: &ReadingGoals{
+			DailyUnit:         "pages",
+			DailyTarget:       25,
+			YearlyBooksTarget: 12,
+			UpdatedAt:         3,
+		},
+	}
+
+	raw, err := json.Marshal(modern)
+	if err != nil {
+		t.Fatalf("marshal modern SyncData: %v", err)
+	}
+
+	var decoded SyncData
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatalf("unmarshal modern SyncData: %v", err)
+	}
+	if decoded.Books[0].FinishedAt == nil || *decoded.Books[0].FinishedAt != finishedAt {
+		t.Fatalf("expected finishedAt=%d, got %+v", finishedAt, decoded.Books[0].FinishedAt)
+	}
+	if decoded.Goals == nil || decoded.Goals.DailyUnit != "pages" || decoded.Goals.DailyTarget != 25 || decoded.Goals.YearlyBooksTarget != 12 {
+		t.Fatalf("unexpected decoded goals: %+v", decoded.Goals)
 	}
 }

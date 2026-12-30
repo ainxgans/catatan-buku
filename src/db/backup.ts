@@ -5,6 +5,7 @@ import {
   type BookNote,
   type ReadingSession,
 } from './db';
+import type { ReadingGoalsSync } from '../utils/api';
 
 export interface BackupPayload {
   version: number;
@@ -14,6 +15,7 @@ export interface BackupPayload {
     books: Book[];
     sessions: ReadingSession[];
     notes: BookNote[];
+    goals?: ReadingGoalsSync;
   };
 }
 
@@ -27,7 +29,7 @@ export function validateBackupFile(raw: unknown): BackupPayload {
     throw new Error('Struktur cadangan tidak memiliki objek "data".');
   }
 
-  const { books, sessions, notes } = obj.data as Partial<BackupPayload['data']>;
+  const { books, sessions, notes, goals } = obj.data as Partial<BackupPayload['data']>;
   if (!Array.isArray(books) || !Array.isArray(sessions) || !Array.isArray(notes)) {
     throw new Error('Data cadangan harus berisi array books, sessions, dan notes.');
   }
@@ -68,11 +70,32 @@ export function validateBackupFile(raw: unknown): BackupPayload {
     }
   }
 
+  let validatedGoals: ReadingGoalsSync | undefined;
+  if (goals !== undefined && goals !== null) {
+    if (typeof goals !== 'object') {
+      throw new Error('Data target membaca tidak valid.');
+    }
+    const g = goals as Partial<ReadingGoalsSync>;
+    if (
+      (g.dailyUnit !== 'pages' && g.dailyUnit !== 'minutes') ||
+      typeof g.dailyTarget !== 'number' ||
+      typeof g.yearlyBooksTarget !== 'number'
+    ) {
+      throw new Error('Data target membaca tidak valid.');
+    }
+    validatedGoals = {
+      dailyUnit: g.dailyUnit,
+      dailyTarget: Math.max(0, Math.floor(g.dailyTarget)),
+      yearlyBooksTarget: Math.max(0, Math.floor(g.yearlyBooksTarget)),
+      updatedAt: typeof g.updatedAt === 'number' ? g.updatedAt : Date.now(),
+    };
+  }
+
   return {
     version: typeof obj.version === 'number' ? obj.version : 1,
     app: typeof obj.app === 'string' ? obj.app : 'catatan-buku',
     exportedAt: typeof obj.exportedAt === 'number' ? obj.exportedAt : Date.now(),
-    data: { books, sessions, notes },
+    data: { books, sessions, notes, ...(validatedGoals ? { goals: validatedGoals } : {}) },
   };
 }
 
@@ -81,14 +104,22 @@ export async function importBackupData(
   mode: 'replace' | 'merge',
   options?: { skipNotify?: boolean },
 ): Promise<void> {
-  const { books, sessions, notes } = payload.data;
+  const { books, sessions, notes, goals } = payload.data;
 
-  await db.transaction('rw', db.books, db.sessions, db.notes, async () => {
+  await db.transaction('rw', db.books, db.sessions, db.notes, db.goals, async () => {
     if (mode === 'replace') {
-      await Promise.all([db.books.clear(), db.sessions.clear(), db.notes.clear()]);
+      await Promise.all([
+        db.books.clear(),
+        db.sessions.clear(),
+        db.notes.clear(),
+        db.goals.clear(),
+      ]);
       if (books.length > 0) await db.books.bulkAdd(books);
       if (sessions.length > 0) await db.sessions.bulkAdd(sessions);
       if (notes.length > 0) await db.notes.bulkAdd(notes);
+      if (goals) {
+        await db.goals.put({ id: 'default', ...goals });
+      }
       return;
     }
 
@@ -115,6 +146,13 @@ export async function importBackupData(
       if (mappedBookId !== undefined) {
         const { id: _ignored, ...rest } = note;
         await db.notes.add({ ...rest, bookId: mappedBookId });
+      }
+    }
+
+    if (goals) {
+      const existingGoals = await db.goals.get('default');
+      if (!existingGoals) {
+        await db.goals.put({ id: 'default', ...goals });
       }
     }
   });

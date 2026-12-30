@@ -105,12 +105,26 @@ export function AuthSyncProvider({ children }: { children: ReactNode }) {
     setSyncing(true);
     setSyncError(null);
     try {
-      const [books, sessions, notes] = await Promise.all([
+      const [books, sessions, notes, goalsRecord] = await Promise.all([
         db.books.toArray(),
         db.sessions.toArray(),
         db.notes.toArray(),
+        db.goals.get('default'),
       ]);
-      const res = await pushCloudSync({ books, sessions, notes });
+      const goals = goalsRecord
+        ? {
+            dailyUnit: goalsRecord.dailyUnit,
+            dailyTarget: goalsRecord.dailyTarget,
+            yearlyBooksTarget: goalsRecord.yearlyBooksTarget,
+            updatedAt: goalsRecord.updatedAt,
+          }
+        : undefined;
+      const res = await pushCloudSync({
+        books,
+        sessions,
+        notes,
+        ...(goals ? { goals } : {}),
+      });
       if (res.coverUpdates) {
         const entries = Object.entries(res.coverUpdates);
         if (entries.length > 0) {
@@ -151,12 +165,16 @@ export function AuthSyncProvider({ children }: { children: ReactNode }) {
     setSyncError(null);
     try {
       const cloud = await pullCloudSync();
-      const localCount = await db.books.count();
+      const [localCount, localGoals] = await Promise.all([
+        db.books.count(),
+        db.goals.get('default'),
+      ]);
+      const hasLocalData = localCount > 0 || Boolean(localGoals);
       const localTs = readLastSyncedAt();
 
       if (cloud.lastSyncedAt !== null) {
         if (
-          localCount === 0 ||
+          !hasLocalData ||
           localTs === null ||
           cloud.lastSyncedAt > localTs
         ) {
@@ -173,7 +191,7 @@ export function AuthSyncProvider({ children }: { children: ReactNode }) {
           setLastSyncedAt(cloud.lastSyncedAt);
           writeLastSyncedAt(cloud.lastSyncedAt);
         }
-      } else if (localCount > 0 && cloud.data.books.length === 0) {
+      } else if (hasLocalData && cloud.data.books.length === 0 && !cloud.data.goals) {
         syncingRef.current = false;
         setSyncing(false);
         await pushLocalToCloud();

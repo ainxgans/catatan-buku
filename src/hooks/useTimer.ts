@@ -6,6 +6,7 @@ export interface ActiveTimerState {
   startedAt: number | null;
   sessionStartedAt: number;
   accumulatedSeconds: number;
+  targetSeconds?: number;
 }
 
 const TIMER_STORAGE_KEY = 'catatan-buku:active-timer';
@@ -27,6 +28,10 @@ function loadTimerState(): ActiveTimerState | null {
         startedAt: typeof parsed.startedAt === 'number' ? parsed.startedAt : null,
         sessionStartedAt: parsed.sessionStartedAt,
         accumulatedSeconds: Math.max(0, parsed.accumulatedSeconds),
+        targetSeconds:
+          typeof parsed.targetSeconds === 'number' && parsed.targetSeconds > 0
+            ? Math.floor(parsed.targetSeconds)
+            : undefined,
       };
     }
   } catch {
@@ -99,14 +104,19 @@ export function useTimer() {
     return () => window.removeEventListener('storage', onStorage);
   }, [syncNow]);
 
-  const start = useCallback((bookId: number) => {
+  const start = useCallback((bookId: number, targetSeconds?: number) => {
     const currentNow = Date.now();
+    const validTarget =
+      typeof targetSeconds === 'number' && targetSeconds > 0
+        ? Math.floor(targetSeconds)
+        : undefined;
     const next: ActiveTimerState = {
       bookId,
       isRunning: true,
       startedAt: currentNow,
       sessionStartedAt: currentNow,
       accumulatedSeconds: 0,
+      ...(validTarget ? { targetSeconds: validTarget } : {}),
     };
     saveTimerState(next);
     setTimerState(next);
